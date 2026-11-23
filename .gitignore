@@ -1,8 +1,8 @@
 # AI
 CLAUDE.md
 AGENTS.md
-.agent*/
 .claude
+
 
 # Dependencies
 node_modules/
