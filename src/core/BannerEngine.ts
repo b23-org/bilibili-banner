@@ -1,3 +1,7 @@
+import {
+  CapabilityError,
+  capabilityErrorToast,
+} from "../renderer/capabilities";
 import { store } from "../state/store";
 import type { BannerRef } from "../types";
 import { RenderSession } from "./RenderSession";
@@ -14,10 +18,10 @@ export class BannerEngine {
     container: HTMLElement,
     banner: BannerRef,
   ): Promise<void> {
-    // 同一 Banner 且会话正常进行中，防抖去重直接忽略
+    // 仅活动会话参与同 Ref 去重；failed/disposed 允许显式重试。
     if (
       this.activeSession?.banner.id === banner.id &&
-      !this.activeSession.isAborted
+      this.activeSession.isActive
     ) {
       return;
     }
@@ -30,21 +34,36 @@ export class BannerEngine {
     container.setAttribute("data-state", "loading");
 
     // 3. 构建并运行新会话
-    const session = new RenderSession(banner, container);
+    const session = new RenderSession(
+      banner,
+      container,
+      (failedSession, error) => {
+        if (this.activeSession !== failedSession) return;
+        store.markRefFailed(banner.id);
+        container.setAttribute("data-state", "failed");
+        console.error(`[BannerEngine] 运行期渲染失败: ${banner.id}`, error);
+      },
+    );
     this.activeSession = session;
 
     try {
       await session.run();
-      if (this.activeSession === session && !session.isAborted) {
+      if (this.activeSession === session && session.state === "running") {
         container.setAttribute("data-state", "running");
       }
-    } catch (err) {
-      if (session.isAborted) return; // 正常切走，静默丢弃
-      store.markRefFailed(banner.id); // 兜底记入黑名单
-      if (this.activeSession === session) {
-        container.setAttribute("data-state", "failed");
+    } catch (error) {
+      if (session.isAborted) return;
+      // 旧会话的晚到失败不得污染当前舞台、Toast 或失败黑名单。
+      if (this.activeSession !== session) return;
+
+      if (error instanceof CapabilityError) {
+        store.showToast(capabilityErrorToast(error));
+      } else {
+        // loadRefAssets 已处理资源异常；其余 import/解析/mount/start 在此兜底。
+        store.markRefFailed(banner.id);
       }
-      console.error(`[BannerEngine] 渲染失败: ${banner.id}`, err);
+      container.setAttribute("data-state", "failed");
+      console.error(`[BannerEngine] 渲染失败: ${banner.id}`, error);
     }
   }
 

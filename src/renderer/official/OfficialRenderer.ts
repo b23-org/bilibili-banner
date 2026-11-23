@@ -79,6 +79,7 @@ export class OfficialRenderer implements Renderer {
 
   private extensionHost: ExtensionHost | null = null;
   private extensionAbortController: AbortController | null = null;
+  private disposed = false;
 
   private boundResize: () => void;
 
@@ -95,6 +96,9 @@ export class OfficialRenderer implements Renderer {
   }
 
   public async prepare(banner: BannerRef, signal: AbortSignal): Promise<void> {
+    if (this.disposed) {
+      throw new Error("[OfficialRenderer] Renderer is disposed");
+    }
     if (banner.config.type !== "official_2021") {
       throw new Error(
         `[OfficialRenderer] Invalid config type: ${banner.config.type}`,
@@ -124,11 +128,27 @@ export class OfficialRenderer implements Renderer {
       });
     }
 
-    this.assets = await loadRefAssets(banner.id, entries, signal);
+    const assets = await loadRefAssets(banner.id, entries, signal);
+    if (this.disposed || signal.aborted) {
+      assets.dispose();
+      throw (
+        signal.reason ??
+        new DOMException(
+          "OfficialRenderer disposed during prepare",
+          "AbortError",
+        )
+      );
+    }
+    this.assets = assets;
   }
 
   public mount(container: HTMLElement): void {
-    if (!this.assets || !this.banner) return;
+    if (this.disposed) {
+      throw new Error("[OfficialRenderer] Renderer is disposed");
+    }
+    if (!this.assets || !this.banner) {
+      throw new Error("[OfficialRenderer] Renderer is not prepared");
+    }
     this.container = container;
 
     this.bannerHeightScale =
@@ -169,7 +189,9 @@ export class OfficialRenderer implements Renderer {
 
       for (const [frameIndex, res] of layerConfig.resources.entries()) {
         if (!res.src) continue;
-        const element = this.assets.takeElement(res.src);
+        const element = /\.(webm|mp4)$/i.test(res.src)
+          ? this.assets.takeVideo(res.src)
+          : this.assets.takeImage(res.src);
 
         // 设置尺寸
         const intrinsicSize = getIntrinsicSize(element);
@@ -240,7 +262,12 @@ export class OfficialRenderer implements Renderer {
   }
 
   public start(): void {
-    if (!this.container) return;
+    if (this.disposed) {
+      throw new Error("[OfficialRenderer] Renderer is disposed");
+    }
+    if (!this.container) {
+      throw new Error("[OfficialRenderer] Renderer is not mounted");
+    }
 
     // 启动交互监听
     this.pointerTracker.attach(this.container);
@@ -262,33 +289,39 @@ export class OfficialRenderer implements Renderer {
     this.frameAnimator.start(performance.now());
     this.scheduler.start();
 
-    // 异步装载扩展能力组件（保留现有 ExtensionHost 兼容架构）
+    // 叠加扩展独立异步装载，不参与 OfficialRenderer 主生命周期。
     this.mountExtensions();
   }
 
   private mountExtensions(): void {
     if (!this.container || !this.banner?.config.extensions) return;
 
-    this.extensionAbortController = new AbortController();
+    const controller = new AbortController();
+    this.extensionAbortController = controller;
     const host = ExtensionHost.fromConfig({
       bannerEl: this.container,
       config: this.banner.config,
-      signal: this.extensionAbortController.signal,
+      signal: controller.signal,
     });
 
-    if (!host) return;
+    if (!host) {
+      this.extensionAbortController = null;
+      return;
+    }
     this.extensionHost = host;
 
-    void host
-      .prepare()
-      .then(() => {
-        if (!this.extensionAbortController?.signal.aborted) {
-          void host.mount();
-        }
-      })
-      .catch((err) => {
-        console.warn("[OfficialRenderer] Extension mount skipped:", err);
-      });
+    void (async () => {
+      await host.prepare();
+      if (this.extensionHost !== host || controller.signal.aborted) {
+        return;
+      }
+      await host.mount();
+    })().catch((error) => {
+      // ExtensionHost 内部已按实例隔离错误；这里只兜底宿主自身异常。
+      if (!controller.signal.aborted) {
+        console.warn("[OfficialRenderer] Extension mount skipped:", error);
+      }
+    });
   }
 
   private renderFrame(now: number): boolean {
@@ -359,6 +392,8 @@ export class OfficialRenderer implements Renderer {
   }
 
   public dispose(): void {
+    if (this.disposed) return;
+    this.disposed = true;
     // 销毁扩展能力
     this.extensionAbortController?.abort();
     this.extensionAbortController = null;

@@ -11,20 +11,9 @@ export function checkManifestDirectories(context: ManifestContext): StepResult {
   const startedAt = performance.now();
   const issues: ValidationIssue[] = [];
   const configured = new Map<string, { manifestFile: string; refId: string }>();
-  const ignoredInteractivePaths = new Set<string>();
 
   for (const { manifestFile, entryDate, ref } of context.refs) {
     const idMatch = ref.id.match(ID_PATTERN);
-
-    // Workaround: interactive 资源当前不遵循标准目录映射规则，因此跳过双向校验。
-    // TODO: 后续重构 Banner Engine 时应移除此分支，并恢复统一的目录映射校验。
-    if (ref.tags.includes("interactive")) {
-      if (idMatch) {
-        const [, year, month] = idMatch;
-        ignoredInteractivePaths.add(`${year}/${month}/${ref.id}`);
-      }
-      continue;
-    }
     if (!idMatch) {
       issues.push({
         kind: "invalid-ref-id",
@@ -55,9 +44,7 @@ export function checkManifestDirectories(context: ManifestContext): StepResult {
   }
 
   const physical = new Set(
-    scanBannerDirectories()
-      .map(({ relativePath }) => relativePath)
-      .filter((path) => !ignoredInteractivePaths.has(path)),
+    scanBannerDirectories().map(({ relativePath }) => relativePath),
   );
 
   for (const [path, owner] of [...configured].sort(([a], [b]) =>

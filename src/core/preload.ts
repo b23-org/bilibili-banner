@@ -1,21 +1,37 @@
-import { AssetMap } from "./asset-map";
+import {
+  AssetMap,
+  InvalidResourcePathError,
+  normalizeResourcePath,
+} from "./asset-map";
+
+export { InvalidResourcePathError, normalizeResourcePath };
 
 export type ResourceEntry =
   | { type: "image"; src: string }
   | { type: "video"; src: string }
-  | { type: "audio"; src: string }
-  | {
-      type: "fetch";
-      src: string;
-      as?: "json" | "blob" | "arrayBuffer" | "text";
-    };
+  | { type: "json"; src: string }
+  | { type: "arrayBuffer"; src: string };
 
 export type ResourceResult =
   | { type: "image"; element: HTMLImageElement }
   | { type: "video"; element: HTMLVideoElement }
-  | { type: "audio"; element: HTMLAudioElement }
-  | { type: "fetch"; data: unknown };
+  | { type: "json"; data: unknown }
+  | { type: "arrayBuffer"; data: ArrayBuffer };
 
+export class ResourceTypeConflictError extends Error {
+  constructor(
+    public readonly src: string,
+    public readonly firstType: ResourceEntry["type"],
+    public readonly conflictingType: ResourceEntry["type"],
+  ) {
+    super(
+      `Resource [${src}] is declared as both ${firstType} and ${conflictingType}`,
+    );
+    this.name = "ResourceTypeConflictError";
+  }
+}
+
+/** 通用 URL 解析仍允许非 Manifest 调用者传入完整 URL。 */
 export function resolveAssetUrl(src: string): string {
   if (
     /^(https?:|\/\/|blob:|data:)/i.test(src) ||
@@ -27,9 +43,7 @@ export function resolveAssetUrl(src: string): string {
   if (import.meta.env?.DEV) {
     const bannerMatch = cleanSrc.match(/^(\d{4})-(\d{2})-\d{2}/);
     if (bannerMatch) {
-      const year = bannerMatch[1];
-      const month = bannerMatch[2];
-      return `/assets/${year}/${month}/${cleanSrc}`;
+      return `/assets/${bannerMatch[1]}/${bannerMatch[2]}/${cleanSrc}`;
     }
     return `/assets/${cleanSrc}`;
   }
@@ -45,16 +59,14 @@ function loadImage(
 ): Promise<Extract<ResourceResult, { type: "image" }>> {
   return new Promise((resolve, reject) => {
     const img = new Image();
+    img.crossOrigin = "anonymous";
     let settled = false;
-
     const cleanup = () => {
       img.onload = null;
       img.onerror = null;
       img.removeAttribute("src");
     };
-
     const unregister = registerCleanup(cleanup);
-
     const onAbort = () => {
       if (settled) return;
       settled = true;
@@ -67,19 +79,15 @@ function loadImage(
       onAbort();
       return;
     }
-
     signal.addEventListener("abort", onAbort, { once: true });
-
     img.onload = () => {
       if (settled) return;
       settled = true;
       signal.removeEventListener("abort", onAbort);
       img.onload = null;
       img.onerror = null;
-      // 保留 cleanup 移交 AssetMap
       resolve({ type: "image", element: img });
     };
-
     img.onerror = () => {
       if (settled) return;
       settled = true;
@@ -88,7 +96,6 @@ function loadImage(
       unregister();
       reject(new Error(`Failed to load image: ${entry.src}`));
     };
-
     img.src = resolveAssetUrl(entry.src);
   });
 }
@@ -107,8 +114,6 @@ function loadVideo(
     video.loop = true;
     video.playsInline = true;
     video.style.objectFit = "cover";
-
-    // 离屏样式，避免页面抖动或闪烁
     video.style.position = "fixed";
     video.style.width = "1px";
     video.style.height = "1px";
@@ -127,9 +132,7 @@ function loadVideo(
         blobUrl = "";
       }
     };
-
     const unregister = registerCleanup(cleanup);
-
     const onAbort = () => {
       if (settled) return;
       settled = true;
@@ -142,7 +145,6 @@ function loadVideo(
       onAbort();
       return;
     }
-
     signal.addEventListener("abort", onAbort, { once: true });
 
     function onLoadedMetadata() {
@@ -151,15 +153,18 @@ function loadVideo(
       signal.removeEventListener("abort", onAbort);
       video.removeEventListener("loadedmetadata", onLoadedMetadata);
       video.removeEventListener("error", onError);
-      video.remove(); // 提取完元数据尺寸后立即移出 body
-      // 保留 cleanup 移交 AssetMap
-      resolve({
-        type: "video",
-        element: video,
-      });
+      video.remove();
+      // 这些样式只服务于 metadata probe。成功移交给 Renderer 前必须清除，
+      // 否则 AssetMap 原节点及 clone 都会继承不可见/脱离布局的状态。
+      video.style.removeProperty("position");
+      video.style.removeProperty("width");
+      video.style.removeProperty("height");
+      video.style.removeProperty("opacity");
+      video.style.removeProperty("pointer-events");
+      resolve({ type: "video", element: video });
     }
 
-    function onError(_err?: unknown) {
+    function onError() {
       if (settled) return;
       settled = true;
       signal.removeEventListener("abort", onAbort);
@@ -170,12 +175,17 @@ function loadVideo(
 
     video.addEventListener("loadedmetadata", onLoadedMetadata, { once: true });
     video.addEventListener("error", onError, { once: true });
-
-    const resolvedUrl = resolveAssetUrl(entry.src);
-    fetch(resolvedUrl, { signal, credentials: "omit" })
-      .then((res) => {
-        if (!res.ok) throw new Error(`HTTP error ${res.status}`);
-        return res.blob();
+    fetch(resolveAssetUrl(entry.src), {
+      signal,
+      credentials: "omit",
+    })
+      .then((response) => {
+        if (!response.ok) {
+          throw new Error(
+            `Failed to load video ${entry.src}: ${response.status}`,
+          );
+        }
+        return response.blob();
       })
       .then((blob) => {
         if (settled) return;
@@ -183,128 +193,64 @@ function loadVideo(
         video.src = blobUrl;
         document.body.appendChild(video);
       })
-      .catch((err) => {
-        if (!settled) onError(err);
+      .catch(() => {
+        if (!settled) onError();
       });
   });
 }
 
-function loadAudio(
-  entry: Extract<ResourceEntry, { type: "audio" }>,
+async function loadJson(
+  entry: Extract<ResourceEntry, { type: "json" }>,
   signal: AbortSignal,
-  registerCleanup: (fn: () => void) => () => void,
-): Promise<Extract<ResourceResult, { type: "audio" }>> {
-  return new Promise((resolve, reject) => {
-    const audio = document.createElement("audio");
-    audio.preload = "auto";
-    let settled = false;
-
-    const cleanup = () => {
-      audio.removeEventListener("canplaythrough", onCanPlayThrough);
-      audio.removeEventListener("error", onError);
-      audio.pause();
-      audio.removeAttribute("src");
-      audio.load();
-    };
-
-    const unregister = registerCleanup(cleanup);
-
-    const onAbort = () => {
-      if (settled) return;
-      settled = true;
-      cleanup();
-      unregister();
-      reject(signal.reason ?? new DOMException("Aborted", "AbortError"));
-    };
-
-    if (signal.aborted) {
-      onAbort();
-      return;
-    }
-
-    signal.addEventListener("abort", onAbort, { once: true });
-
-    function onCanPlayThrough() {
-      if (settled) return;
-      settled = true;
-      signal.removeEventListener("abort", onAbort);
-      audio.removeEventListener("canplaythrough", onCanPlayThrough);
-      audio.removeEventListener("error", onError);
-      resolve({ type: "audio", element: audio });
-    }
-
-    function onError() {
-      if (settled) return;
-      settled = true;
-      signal.removeEventListener("abort", onAbort);
-      cleanup();
-      unregister();
-      reject(new Error(`Failed to load audio: ${entry.src}`));
-    }
-
-    audio.addEventListener("canplaythrough", onCanPlayThrough, { once: true });
-    audio.addEventListener("error", onError, { once: true });
-
-    audio.src = resolveAssetUrl(entry.src);
-  });
-}
-
-async function loadFetch(
-  entry: Extract<ResourceEntry, { type: "fetch" }>,
-  signal: AbortSignal,
-): Promise<Extract<ResourceResult, { type: "fetch" }>> {
-  const fetchFn =
-    typeof window !== "undefined" && window.fetch
-      ? window.fetch.bind(window)
-      : fetch;
-  const res = await fetchFn(resolveAssetUrl(entry.src), { signal });
-  if (!res.ok) {
+): Promise<Extract<ResourceResult, { type: "json" }>> {
+  const response = await fetch(resolveAssetUrl(entry.src), { signal });
+  if (!response.ok) {
     throw new Error(
-      `Failed to fetch ${entry.src}: ${res.status} ${res.statusText}`,
+      `Failed to fetch ${entry.src}: ${response.status} ${response.statusText}`,
     );
   }
-  const as = entry.as ?? "json";
-  let data: unknown;
-  switch (as) {
-    case "json":
-      data = await res.json();
-      break;
-    case "blob":
-      data = await res.blob();
-      break;
-    case "arrayBuffer":
-      data = await res.arrayBuffer();
-      break;
-    case "text":
-      data = await res.text();
-      break;
-    default:
-      throw new Error(`Unsupported fetch format: ${as as string}`);
-  }
-  return { type: "fetch", data };
+  return { type: "json", data: await response.json() };
 }
 
-/**
- * 批量并行预加载资源
- * - 字典去重：同一 URL 仅发起一次请求
- * - 全部成功 → 将已记录清理回调与结果集合打包返回 AssetMap
- * - 任一失败或中止 → 内部立即执行所有已产生清理回调，防止悬挂泄漏并 reject
- */
+async function loadArrayBuffer(
+  entry: Extract<ResourceEntry, { type: "arrayBuffer" }>,
+  signal: AbortSignal,
+): Promise<Extract<ResourceResult, { type: "arrayBuffer" }>> {
+  const response = await fetch(resolveAssetUrl(entry.src), { signal });
+  if (!response.ok) {
+    throw new Error(
+      `Failed to fetch ${entry.src}: ${response.status} ${response.statusText}`,
+    );
+  }
+  return { type: "arrayBuffer", data: await response.arrayBuffer() };
+}
+
+function normalizeEntries(entries: ResourceEntry[]): ResourceEntry[] {
+  const uniqueEntries = new Map<string, ResourceEntry>();
+  for (const entry of entries) {
+    const src = normalizeResourcePath(entry.src);
+    const previous = uniqueEntries.get(src);
+    if (previous && previous.type !== entry.type) {
+      throw new ResourceTypeConflictError(src, previous.type, entry.type);
+    }
+    if (!previous) uniqueEntries.set(src, { ...entry, src });
+  }
+  return Array.from(uniqueEntries.values());
+}
+
+/** 批量加载资源；成功时把结果和清理闭环整体移交给 AssetMap。 */
 export async function preloadResources(
   entries: ResourceEntry[],
   options?: { signal?: AbortSignal; timeoutMs?: number },
 ): Promise<AssetMap> {
-  if (entries.length === 0) {
-    return new AssetMap(new Map());
-  }
-
+  const normalizedEntries = normalizeEntries(entries);
   if (options?.signal?.aborted) {
     throw options.signal.reason ?? new DOMException("Aborted", "AbortError");
   }
+  if (normalizedEntries.length === 0) return new AssetMap(new Map());
 
   const internalController = new AbortController();
   const internalSignal = internalController.signal;
-
   let timeoutId: ReturnType<typeof setTimeout> | undefined;
   if (options?.timeoutMs !== undefined && options.timeoutMs > 0) {
     timeoutId = setTimeout(() => {
@@ -319,42 +265,32 @@ export async function preloadResources(
       options?.signal?.reason ?? new DOMException("Aborted", "AbortError"),
     );
   };
-
-  if (options?.signal) {
-    options.signal.addEventListener("abort", onExternalAbort, { once: true });
-  }
+  options?.signal?.addEventListener("abort", onExternalAbort, { once: true });
 
   const cleanups = new Set<() => void>();
-  const registerCleanup = (fn: () => void) => {
-    cleanups.add(fn);
-    return () => cleanups.delete(fn);
+  const registerCleanup = (cleanup: () => void) => {
+    cleanups.add(cleanup);
+    return () => cleanups.delete(cleanup);
   };
 
-  // 按 src 去重，避免重复加载
-  const uniqueEntriesMap = new Map<string, ResourceEntry>();
-  for (const entry of entries) {
-    if (!uniqueEntriesMap.has(entry.src)) {
-      uniqueEntriesMap.set(entry.src, entry);
-    }
-  }
-
   try {
-    const tasks = Array.from(uniqueEntriesMap.values()).map(
+    const tasks = normalizedEntries.map(
       async (entry): Promise<[string, ResourceResult]> => {
-        let result: ResourceResult;
         switch (entry.type) {
           case "image":
-            result = await loadImage(entry, internalSignal, registerCleanup);
-            break;
+            return [
+              entry.src,
+              await loadImage(entry, internalSignal, registerCleanup),
+            ];
           case "video":
-            result = await loadVideo(entry, internalSignal, registerCleanup);
-            break;
-          case "audio":
-            result = await loadAudio(entry, internalSignal, registerCleanup);
-            break;
-          case "fetch":
-            result = await loadFetch(entry, internalSignal);
-            break;
+            return [
+              entry.src,
+              await loadVideo(entry, internalSignal, registerCleanup),
+            ];
+          case "json":
+            return [entry.src, await loadJson(entry, internalSignal)];
+          case "arrayBuffer":
+            return [entry.src, await loadArrayBuffer(entry, internalSignal)];
           default: {
             const exhaustiveCheck: never = entry;
             throw new Error(
@@ -362,35 +298,27 @@ export async function preloadResources(
             );
           }
         }
-        return [entry.src, result];
       },
     );
 
     const settledResults = await Promise.all(tasks);
-    const resultMap = new Map<string, ResourceResult>(settledResults);
-
-    // 加载成功：所有权移交给 AssetMap
-    return new AssetMap(resultMap, Array.from(cleanups));
+    return new AssetMap(
+      new Map<string, ResourceResult>(settledResults),
+      Array.from(cleanups),
+    );
   } catch (error) {
-    if (!internalController.signal.aborted) {
-      internalController.abort(error);
-    }
-    // 失败或取消：内部立即释放所有半成品资源
+    if (!internalSignal.aborted) internalController.abort(error);
     for (const cleanup of cleanups) {
       try {
         cleanup();
       } catch {
-        // 忽略 cleanup 过程中的次生异常
+        // 清理失败不能掩盖原始加载错误。
       }
     }
     cleanups.clear();
     throw error;
   } finally {
-    if (timeoutId !== undefined) {
-      clearTimeout(timeoutId);
-    }
-    if (options?.signal) {
-      options.signal.removeEventListener("abort", onExternalAbort);
-    }
+    if (timeoutId !== undefined) clearTimeout(timeoutId);
+    options?.signal?.removeEventListener("abort", onExternalAbort);
   }
 }

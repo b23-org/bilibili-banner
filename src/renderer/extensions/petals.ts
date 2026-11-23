@@ -1,15 +1,6 @@
-import { resolveAssetUrl } from "../../core/preload";
-import { waitForMedia } from "../helper";
+import type { AssetMap } from "../../core/asset-map";
+import { preloadResources } from "../../core/preload";
 import type { BannerExtension, BannerExtensionContext } from "./core";
-
-const PETAL_TEXTURES = [
-  resolveAssetUrl(
-    "extensions/petals/7d2825f4034bb8106d1ee1d9adcb04d1343ad404.png",
-  ),
-  resolveAssetUrl(
-    "extensions/petals/09ebd16b92ed9f96ae052300c4b3cbe450e4a274.png",
-  ),
-] as const;
 
 // ── vec3 工具 ──
 function vec3(x: number, y: number, z: number): [number, number, number] {
@@ -611,7 +602,12 @@ class ParticleEmitter {
   }
 
   dispose(): void {
-    // 资源由 PetalsParticleSystem.destroy() 统一释放
+    const gl = this.gl;
+    for (const buffer of this.buffers) gl.deleteBuffer(buffer);
+    for (const vao of this.vaos) gl.deleteVertexArray(vao);
+    gl.deleteVertexArray(this.renderVao);
+    gl.deleteBuffer(this.quadBuffer);
+    gl.deleteTexture(this.texture);
   }
 }
 
@@ -649,15 +645,6 @@ export class PetalsParticleSystem {
     this.boundResize = this.handleResize.bind(this);
     this.boundBlur = this.handleBlur.bind(this);
     this.boundFocus = this.handleFocus.bind(this);
-  }
-
-  async start(
-    container: HTMLElement,
-    srcs: string[],
-    signal?: AbortSignal,
-  ): Promise<void> {
-    const textures = await this.loadTextures(srcs, signal);
-    await this.startWithTextures(container, textures, signal);
   }
 
   async startWithTextures(
@@ -700,21 +687,6 @@ export class PetalsParticleSystem {
       console.warn("[PetalsParticleSystem] 初始化失败 (非致命):", e);
       this.destroy();
     }
-  }
-
-  private async loadTextures(
-    srcs: string[],
-    signal?: AbortSignal,
-  ): Promise<HTMLImageElement[]> {
-    return Promise.all(
-      srcs.map(async (src) => {
-        const img = new Image();
-        img.crossOrigin = "";
-        img.src = src;
-        await waitForMedia(img, signal);
-        return img;
-      }),
-    );
   }
 
   private initGL(): void {
@@ -889,6 +861,7 @@ export class PetalsParticleSystem {
   }
 
   destroy(): void {
+    if (this.destroyed) return;
     this.destroyed = true;
     cancelAnimationFrame(this.rafId);
     cancelAnimationFrame(this.recoveryRafId);
@@ -903,6 +876,9 @@ export class PetalsParticleSystem {
     window.removeEventListener("focus", this.boundFocus);
 
     if (this.gl) {
+      for (const emitter of this.emitters) emitter.dispose();
+      if (this.physicsProgram) this.gl.deleteProgram(this.physicsProgram);
+      if (this.renderProgram) this.gl.deleteProgram(this.renderProgram);
       const ext = this.gl.getExtension("WEBGL_lose_context");
       ext?.loseContext();
     }
@@ -914,9 +890,7 @@ export class PetalsParticleSystem {
     this.physicsProgram = null;
     this.renderProgram = null;
 
-    for (const img of this.textures) {
-      img.removeAttribute("src");
-    }
+    // 图片由扩展的 AssetMap 持有，粒子系统只解除借用引用。
     this.textures = [];
   }
 }
@@ -924,40 +898,56 @@ export class PetalsParticleSystem {
 function isWebGL2Supported(): boolean {
   try {
     const canvas = document.createElement("canvas");
-    return !!(window.WebGL2RenderingContext && canvas.getContext("webgl2"));
+    if (!window.WebGL2RenderingContext) return false;
+    const context = canvas.getContext("webgl2");
+    context?.getExtension("WEBGL_lose_context")?.loseContext();
+    return context !== null;
   } catch (_e) {
     return false;
   }
 }
 
 export default class PetalsExtension implements BannerExtension {
+  private assets: AssetMap | null = null;
   private textures: HTMLImageElement[] = [];
   private system: PetalsParticleSystem | null = null;
+  private disposed = false;
 
   private disposeSystem(): void {
     this.system?.destroy();
     this.system = null;
   }
 
-  async prepare(_context: BannerExtensionContext): Promise<boolean> {
+  async prepare(context: BannerExtensionContext): Promise<boolean> {
+    const config = context.config.extensions?.petals;
+    if (!config || this.disposed) return false;
     if (!isWebGL2Supported()) {
       console.warn("[PetalsExtension] WebGL2 not available, skipping petals.");
       return false;
     }
 
-    this.textures = await Promise.all(
-      PETAL_TEXTURES.map(async (src) => {
-        const img = new Image();
-        img.crossOrigin = "";
-        img.src = src;
-        await waitForMedia(img, _context.signal);
-        return img;
-      }),
+    const assets = await preloadResources(
+      [
+        { type: "image", src: config.assets.petalPrimary.src },
+        { type: "image", src: config.assets.petalSecondary.src },
+      ],
+      { signal: context.signal, timeoutMs: 20_000 },
     );
+    if (this.disposed || context.signal.aborted) {
+      assets.dispose();
+      return false;
+    }
+
+    this.assets = assets;
+    this.textures = [
+      assets.getImage(config.assets.petalPrimary.src),
+      assets.getImage(config.assets.petalSecondary.src),
+    ];
     return true;
   }
 
   async mount(context: BannerExtensionContext): Promise<void> {
+    if (this.disposed || context.signal.aborted || !this.assets) return;
     this.disposeSystem();
 
     const system = new PetalsParticleSystem();
@@ -970,10 +960,11 @@ export default class PetalsExtension implements BannerExtension {
   }
 
   dispose(): void {
+    if (this.disposed) return;
+    this.disposed = true;
     this.disposeSystem();
-    for (const texture of this.textures) {
-      texture.removeAttribute("src");
-    }
     this.textures = [];
+    this.assets?.dispose();
+    this.assets = null;
   }
 }

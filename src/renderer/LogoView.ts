@@ -33,26 +33,31 @@ export class LogoView {
     }
 
     // 从 AssetMap 提取已就绪节点，复用解码成果
-    const el = assets.takeElement(logoConfig.src);
-    if (
-      (typeof HTMLImageElement !== "undefined" &&
-        el instanceof HTMLImageElement) ||
-      (el as HTMLElement).tagName === "IMG"
-    ) {
-      el.className = "logo-img";
-      (el as HTMLImageElement).alt = "logo";
-      this.imgEl = el as HTMLImageElement;
-      this.logoContainer.appendChild(el);
-    }
+    const el = assets.takeImage(logoConfig.src);
+    el.className = "logo-img";
+    el.alt = "logo";
+    this.imgEl = el;
+    this.logoContainer.appendChild(el);
 
     if (banner.config.link?.trim()) {
       this.linkEl = document.createElement("a");
       this.linkEl.href = banner.config.link;
       this.linkEl.target = "_blank";
+      this.linkEl.rel = "noopener noreferrer";
       this.linkEl.className = "head-title";
       this.linkEl.textContent = banner.name || "";
       container.appendChild(this.linkEl);
     }
+  }
+
+  public show(): void {
+    if (this.logoContainer) this.logoContainer.style.display = "inline-block";
+    if (this.linkEl) this.linkEl.style.display = "";
+  }
+
+  public hide(): void {
+    if (this.logoContainer) this.logoContainer.style.display = "none";
+    if (this.linkEl) this.linkEl.style.display = "none";
   }
 
   public dispose(): void {

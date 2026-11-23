@@ -4079,7 +4079,7 @@
     "date": "2026-10-13",
     "refs": [
       {
-        "name": "知识",
+        "name": "直击洛贝尔奖",
         "id": "2026-10-13-h13-t1010",
         "tags": ["img"],
         "tid": [1010, 1026],
@@ -4113,6 +4113,652 @@
             "src": "logo/2026/6820a20d2033f786aaf3d4a069cda5c74f8b9922.png"
           },
           "link": "https://www.bilibili.com/blackboard/era/hProYF7NSH5CPvi7.html"
+        }
+      }
+    ]
+  },
+  {
+    "date": "2026-10-19",
+    "refs": [
+      {
+        "name": "超硬核有趣的NEXT大会等你来，一键直达>>",
+        "id": "2026-10-19-h00-t1010",
+        "tags": ["img"],
+        "tid": [1010, 1012],
+        "config": {
+          "type": "simple-image",
+          "layer": {
+            "src": "2026-10-19-h00-t1010/f0e087347745bbf215bf4c784444beed8b943066.jpg"
+          },
+          "logo": {
+            "src": "logo/2026/a0c2f25f25e25b484bb27149f77e67f66197974d.png"
+          },
+          "link": "https://www.bilibili.com/blackboard/era/mlM8x7EDc2rhV3vQ.html"
+        }
+      }
+    ]
+  },
+  {
+    "date": "2026-10-21",
+    "refs": [
+      {
+        "name": "「人间异想计划」",
+        "id": "2026-10-21-h12-t1008",
+        "tags": ["img"],
+        "tid": [1008],
+        "config": {
+          "type": "simple-image",
+          "layer": {
+            "src": "2026-10-21-h12-t1008/74a33d982c205df310cf917c81b5ab6ea322b8f4.png"
+          },
+          "logo": {
+            "src": "logo/2026/6820a20d2033f786aaf3d4a069cda5c74f8b9922.png"
+          },
+          "link": "https://www.bilibili.com/video/BV1Ranw6DEYW/"
+        }
+      }
+    ]
+  },
+  {
+    "date": "2026-10-22",
+    "refs": [
+      {
+        "name": "【联盟那些事儿】LPL官方综艺",
+        "id": "2026-10-22-h13-t1008",
+        "tags": ["img"],
+        "tid": [1008],
+        "config": {
+          "type": "simple-image",
+          "layer": {
+            "src": "2026-10-22-h13-t1008/2b0188c98b4df8d41ac44f2733789ee37247d880.jpg"
+          },
+          "logo": {
+            "src": "logo/2026/6820a20d2033f786aaf3d4a069cda5c74f8b9922.png"
+          },
+          "link": "https://www.bilibili.com/list/ml4140283218"
+        }
+      }
+    ]
+  },
+  {
+    "date": "2026-10-23",
+    "refs": [
+      {
+        "name": "你的故事正在发生",
+        "id": "2026-10-23-h18-t1003",
+        "tags": ["img"],
+        "tid": [1003],
+        "config": {
+          "type": "simple-image",
+          "layer": {
+            "src": "2026-10-23-h18-t1003/ccf81b224cfa4fd07170c622bb63f8e0f39cdd5f.png"
+          },
+          "logo": {
+            "src": "logo/2026/0daf3e6e5588590acf175cb4df1b0dbfeb31dd0d.png"
+          },
+          "link": "https://www.bilibili.com/video/BV1sgnp64EUA"
+        }
+      }
+    ]
+  },
+  {
+    "date": "2026-10-24",
+    "refs": [
+      {
+        "name": "《绝区零》先导演示丨挽昼",
+        "id": "2026-10-24-h12-t1008",
+        "tags": ["img"],
+        "tid": [1008],
+        "config": {
+          "type": "simple-image",
+          "layer": {
+            "src": "2026-10-24-h12-t1008/4c6352f55f89d2910be9f089de7d1075926af744.png"
+          },
+          "logo": {
+            "src": "logo/2026/6820a20d2033f786aaf3d4a069cda5c74f8b9922.png"
+          },
+          "link": "https://www.bilibili.com/video/BV1U3n46GEzY/"
+        }
+      }
+    ]
+  },
+  {
+    "date": "2026-10-26",
+    "refs": [
+      {
+        "name": "BILIBILI NEXT大会，立刻报名>>>",
+        "id": "2026-10-26-h00-t1010",
+        "tags": ["img"],
+        "tid": [1010, 1012],
+        "config": {
+          "type": "simple-image",
+          "layer": {
+            "src": "2026-10-26-h00-t1010/a674cc58e7729a1a943ecc7deec832cf9e6633a3.png"
+          },
+          "logo": {
+            "src": "logo/2026/a0c2f25f25e25b484bb27149f77e67f66197974d.png"
+          },
+          "link": "https://www.bilibili.com/blackboard/era/mlM8x7EDc2rhV3vQ.html"
+        }
+      }
+    ]
+  },
+  {
+    "date": "2026-10-27",
+    "refs": [
+      {
+        "name": "2026十大宅舞编舞师名单 12月揭晓！",
+        "id": "2026-10-27-h12-t1004",
+        "tags": ["img"],
+        "tid": [1004],
+        "config": {
+          "type": "simple-image",
+          "layer": {
+            "src": "2026-10-27-h12-t1004/29265370e70e61fe65e5c7c1541f7dd4469fff7a.png"
+          },
+          "logo": {
+            "src": "logo/2026/0663c362ebff644858bca9276099d48f08eff34d.png"
+          },
+          "link": "https://www.bilibili.com/blackboard/era/gPR80EWapSgBlq41.html"
+        }
+      }
+    ]
+  },
+  {
+    "date": "2026-10-30",
+    "refs": [
+      {
+        "name": "体育运动",
+        "id": "2026-10-30-h13-t1018",
+        "tags": ["img"],
+        "tid": [1018],
+        "config": {
+          "type": "simple-image",
+          "layer": {
+            "src": "2026-10-30-h13-t1018/ed7563ca0f63bb3af6e9935dfe89c6f389926990.jpg"
+          },
+          "logo": {
+            "src": "logo/2026/943b4a656dd7fba93e4e61c087eda972b5486b89.png"
+          },
+          "link": "https://www.bilibili.com/blackboard/era/GyeTdw5ae1rtyuOQ.html?auto_media_playback=1"
+        }
+      }
+    ]
+  },
+  {
+    "date": "2026-10-31",
+    "refs": [
+      {
+        "name": "2026 bilibili超级科学晚正在直播中，即刻观看>>>",
+        "id": "2026-10-31-h11-t1010",
+        "tags": ["img"],
+        "tid": [1010, 1012],
+        "config": {
+          "type": "simple-image",
+          "layer": {
+            "src": "2026-10-31-h11-t1010/e4c84dcd83d1734aae4593324e46043457d28e55.png"
+          },
+          "logo": {
+            "src": "logo/2026/a0c2f25f25e25b484bb27149f77e67f66197974d.png"
+          },
+          "link": "https://live.bilibili.com/2233"
+        }
+      }
+    ]
+  },
+  {
+    "date": "2026-10-31",
+    "refs": [
+      {
+        "name": "2026 bilibili超级科学晚精彩回顾，即刻观看>>>",
+        "id": "2026-10-31-h22-t1010",
+        "tags": ["img"],
+        "tid": [1010, 1012],
+        "config": {
+          "type": "simple-image",
+          "layer": {
+            "src": "2026-10-31-h22-t1010/44fe283db69fbf85bd26c054dd1fc442840810ba.png"
+          },
+          "logo": {
+            "src": "logo/2026/9afd25fc5a8d5aa5f87fceab7b824d032c0a29b5.png"
+          },
+          "link": "https://www.bilibili.com/video/BV1Yxx76zEg2"
+        }
+      }
+    ]
+  },
+  {
+    "date": "2026-11-01",
+    "refs": [
+      {
+        "name": "投稿安利动画，赢现金大奖！",
+        "id": "2026-11-01-h00-t1005",
+        "tags": ["img"],
+        "tid": [1005],
+        "config": {
+          "type": "simple-image",
+          "layer": {
+            "src": "2026-11-01-h00-t1005/e035618fc62fbe4bb7d251e72e5852c05a8989fb.png"
+          },
+          "logo": {
+            "src": "logo/2026/ccd1cfeb074ead7d9ba70a0d37e44474f8784e9e.png"
+          },
+          "link": "https://www.bilibili.com/blackboard/era/vcQ8IEQlssqfhfj2.html"
+        }
+      }
+    ]
+  },
+  {
+    "date": "2026-11-01",
+    "refs": [
+      {
+        "name": "AI鬼畜渲染大赛！",
+        "id": "2026-11-01-h12-t1007",
+        "tags": ["img"],
+        "tid": [1007],
+        "config": {
+          "type": "simple-image",
+          "layer": {
+            "src": "2026-11-01-h12-t1007/b3cac9772828ff5d885ddd9d7b294543d2a3de1a.jpg"
+          },
+          "logo": {
+            "src": "logo/2026/a6fc20e8360913e8c796df1def661bf1d7f1b9c8.png"
+          },
+          "link": "https://www.bilibili.com/blackboard/era/TGcQ2nCpkk7IIjoW.html"
+        }
+      }
+    ]
+  },
+  {
+    "date": "2026-11-05",
+    "refs": [
+      {
+        "name": "三角洲S12攻略站",
+        "id": "2026-11-05-h16-t1008",
+        "tags": ["img"],
+        "tid": [1008],
+        "config": {
+          "type": "simple-image",
+          "layer": {
+            "src": "2026-11-05-h16-t1008/62783d280bcbb1a77fa016ddea6461975192bf60.png"
+          },
+          "logo": {
+            "src": "logo/2026/6820a20d2033f786aaf3d4a069cda5c74f8b9922.png"
+          },
+          "link": "https://www.bilibili.com/blackboard/era/Wn9yJtEnRa01Dmjh.html"
+        }
+      }
+    ]
+  },
+  {
+    "date": "2026-11-05",
+    "refs": [
+      {
+        "name": "欢迎来到玩偶之家！",
+        "id": "2026-11-05-h19-t1019",
+        "tags": ["img"],
+        "tid": [1019, 1030],
+        "config": {
+          "type": "simple-image",
+          "layer": {
+            "src": "2026-11-05-h19-t1019/569b2a8cd96370bd9582725df5b834f2ee9adc73.png"
+          },
+          "logo": {
+            "src": "logo/2026/db125c1336f66d47a92a002dd5e79db2a13e65cd.png"
+          },
+          "link": "https://www.bilibili.com/blackboard/era/sTiQyBEPJqgXaJMl.html"
+        }
+      }
+    ]
+  },
+  {
+    "date": "2026-11-06",
+    "refs": [
+      {
+        "name": "国际米兰，入驻B站",
+        "id": "2026-11-06-h18-t1018",
+        "tags": ["img"],
+        "tid": [1018],
+        "config": {
+          "type": "simple-image",
+          "layer": {
+            "src": "2026-11-06-h18-t1018/582e00744f3b00d342e00a3aee7967301471a97e.jpg"
+          },
+          "logo": {
+            "src": "logo/2026/943b4a656dd7fba93e4e61c087eda972b5486b89.png"
+          },
+          "link": "https://www.bilibili.com/video/BV1dg4b6GEhG/?spm_id_from=333.1387.0.0"
+        }
+      }
+    ]
+  },
+  {
+    "date": "2026-11-07",
+    "refs": [
+      {
+        "name": "三角洲行动新赛季",
+        "id": "2026-11-07-h12-t1008",
+        "tags": ["img"],
+        "tid": [1008],
+        "config": {
+          "type": "simple-image",
+          "layer": {
+            "src": "2026-11-07-h12-t1008/dd38b19e79d2ccef5f0cae33df47fc9c0ad22cec.jpg"
+          },
+          "logo": {
+            "src": "logo/2026/6820a20d2033f786aaf3d4a069cda5c74f8b9922.png"
+          },
+          "link": "https://www.bilibili.com/blackboard/era/pBv2j33MgcSQdmP0.html"
+        }
+      }
+    ]
+  },
+  {
+    "date": "2026-11-08",
+    "refs": [
+      {
+        "name": "创作瓜分10万奖金！",
+        "id": "2026-11-08-h00-t1005",
+        "tags": ["img"],
+        "tid": [1005],
+        "config": {
+          "type": "simple-image",
+          "layer": {
+            "src": "2026-11-08-h00-t1005/f22f36063289b1052234c468b4c7a0b2f9e418cb.jpg"
+          },
+          "logo": {
+            "src": "logo/2026/ccd1cfeb074ead7d9ba70a0d37e44474f8784e9e.png"
+          },
+          "link": "https://www.bilibili.com/blackboard/era/BcHrxza6UoCIWyYO.html"
+        }
+      }
+    ]
+  },
+  {
+    "date": "2026-11-08",
+    "refs": [
+      {
+        "name": "369回国首播！",
+        "id": "2026-11-08-h14-t1008",
+        "tags": ["img"],
+        "tid": [1008],
+        "config": {
+          "type": "simple-image",
+          "layer": {
+            "src": "2026-11-08-h14-t1008/ea779ca704b274b9e796cb213c2e9221257cc796.jpg"
+          },
+          "logo": {
+            "src": "logo/2026/6820a20d2033f786aaf3d4a069cda5c74f8b9922.png"
+          },
+          "link": "https://www.bilibili.com/opus/1267924425151348791?"
+        }
+      }
+    ]
+  },
+  {
+    "date": "2026-11-09",
+    "refs": [
+      {
+        "name": "秋林羽驿",
+        "id": "2026-11-09-h18-t0",
+        "tags": ["img"],
+        "tid": [
+          0, 1001, 1002, 1003, 1006, 1007, 1009, 1010, 1011, 1012, 1013, 1014,
+          1015, 1016, 1017, 1018, 1020, 1021, 1022, 1023, 1024, 1025, 1026,
+          1027, 1028, 1029, 1031
+        ],
+        "config": {
+          "type": "simple-image",
+          "layer": {
+            "src": "2026-11-09-h18-t0/1537436ff4618d35a13b0f78631f48423f0a5cf7.png"
+          },
+          "logo": {
+            "src": "logo/2026/db28ea2ab5bd306a382ff4310ca2bf7c9d2e3db3.png"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "date": "2026-11-11",
+    "refs": [
+      {
+        "name": "拜仁XB站合作",
+        "id": "2026-11-11-h18-t1018",
+        "tags": ["img"],
+        "tid": [1018],
+        "config": {
+          "type": "simple-image",
+          "layer": {
+            "src": "2026-11-11-h18-t1018/72b8d3eed385e18b58887992464a290bfec35949.jpg"
+          },
+          "logo": {
+            "src": "logo/2026/943b4a656dd7fba93e4e61c087eda972b5486b89.png"
+          },
+          "link": "https://www.bilibili.com/blackboard/era/JSmjI29OmTIwa3Ve.html"
+        }
+      }
+    ]
+  },
+  {
+    "date": "2026-11-12",
+    "refs": [
+      {
+        "name": "上海·WePlay & ZFX 2026",
+        "id": "2026-11-12-h12-t1008",
+        "tags": ["img"],
+        "tid": [1008],
+        "config": {
+          "type": "simple-image",
+          "layer": {
+            "src": "2026-11-12-h12-t1008/0680768d2dd5f22cb6412f95e212b843bc7455e2.png"
+          },
+          "logo": {
+            "src": "logo/2026/6820a20d2033f786aaf3d4a069cda5c74f8b9922.png"
+          },
+          "link": "https://show.bilibili.com/platform/detail.html?id=1007030&from=pwyx&msource=yxqbn"
+        }
+      }
+    ]
+  },
+  {
+    "date": "2026-11-13",
+    "refs": [
+      {
+        "name": "珠峰背后的梦想和勇气>>",
+        "id": "2026-11-13-h12-t1001",
+        "tags": ["img"],
+        "tid": [1001],
+        "config": {
+          "type": "simple-image",
+          "layer": {
+            "src": "2026-11-13-h12-t1001/02d44beb37c3fa583fdff6bcce16ab72740401a0.png"
+          },
+          "logo": {
+            "src": "logo/2026/211a55c1a69bd77c4a8636b0efcce930b92fa402.png"
+          },
+          "link": "https://www.bilibili.com/video/BV1txW96tE9S"
+        }
+      }
+    ]
+  },
+  {
+    "date": "2026-11-13",
+    "refs": [
+      {
+        "name": "「明日方舟」终末地有种杯直播",
+        "id": "2026-11-13-h12-t1008",
+        "tags": ["img"],
+        "tid": [1008],
+        "config": {
+          "type": "simple-image",
+          "layer": {
+            "src": "2026-11-13-h12-t1008/4a4748745f7126299ab4d9526b3334f92977b55e.png"
+          },
+          "logo": {
+            "src": "logo/2026/6820a20d2033f786aaf3d4a069cda5c74f8b9922.png"
+          },
+          "link": "https://www.bilibili.com/blackboard/era/mvj9El87nQxdGdi2.html"
+        }
+      }
+    ]
+  },
+  {
+    "date": "2026-11-15",
+    "refs": [
+      {
+        "name": "恭喜BLG获得英雄联盟S16总冠军！",
+        "id": "2026-11-15-h09-t0",
+        "tags": ["img"],
+        "tid": [0, 1008],
+        "config": {
+          "type": "simple-image",
+          "layer": {
+            "src": "2026-11-15-h09-t0/7228f3254b74a9e875dc5210d1e3d5b0a60961fc.png"
+          },
+          "logo": {
+            "src": "logo/2026/6820a20d2033f786aaf3d4a069cda5c74f8b9922.png"
+          },
+          "link": "https://www.bilibili.com/video/BV15es76gEgL"
+        }
+      },
+      {
+        "name": "恭喜BLG获得英雄联盟S16总冠军！",
+        "id": "2026-11-17-h17-t0",
+        "tags": ["video"],
+        "tid": [0, 1008],
+        "config": {
+          "type": "official_2021",
+          "layers": [
+            {
+              "resources": [
+                {
+                  "src": "2026-11-17-h17-t0/4668927f96f7781c21e11120229a82d327dd5758.webm",
+                  "id": 0
+                }
+              ],
+              "scale": {
+                "initial": 0.65
+              },
+              "rotate": {},
+              "translate": {},
+              "blur": {},
+              "opacity": {
+                "wrap": "clamp"
+              },
+              "id": 0,
+              "name": "图层0"
+            }
+          ],
+          "logo": {
+            "src": "logo/2026/a6fc20e8360913e8c796df1def661bf1d7f1b9c8.png"
+          },
+          "link": "https://www.bilibili.com/video/BV15es76gEgL"
+        }
+      }
+    ]
+  },
+  {
+    "date": "2026-11-16",
+    "refs": [
+      {
+        "name": "年末将至，为热爱加冕",
+        "id": "2026-11-16-h00-t1005",
+        "tags": ["img"],
+        "tid": [1005],
+        "config": {
+          "type": "simple-image",
+          "layer": {
+            "src": "2026-11-16-h00-t1005/d167058e147323f378a458c88ff5445dc3821e76.png"
+          },
+          "logo": {
+            "src": "logo/2026/95aaa05e22b579d315f340e1e6570c91fe9f3fe6.png"
+          },
+          "link": "https://www.bilibili.com/blackboard/era/2026AnimeAnnual.html"
+        }
+      }
+    ]
+  },
+  {
+    "date": "2026-11-16",
+    "refs": [
+      {
+        "name": "BILIBILI实拍影像大赛",
+        "id": "2026-11-16-h16-t1012",
+        "tags": ["img"],
+        "tid": [1012],
+        "config": {
+          "type": "simple-image",
+          "layer": {
+            "src": "2026-11-16-h16-t1012/d51ca1ab4c76f095a84d0352191544334a7e0d7b.png"
+          },
+          "logo": {
+            "src": "logo/2026/a068af981a5d422aacabeae47bf7cf7e4dceec1f.png"
+          },
+          "link": "https://www.bilibili.com/blackboard/era/1KIdT6xSVloTql6j.html"
+        }
+      }
+    ]
+  },
+  {
+    "date": "2026-11-20",
+    "refs": [
+      {
+        "name": "你的故事正在发生",
+        "id": "2026-11-20-h18-t1003",
+        "tags": ["img"],
+        "tid": [1003],
+        "config": {
+          "type": "simple-image",
+          "layer": {
+            "src": "2026-11-20-h18-t1003/e21a9c58272ebbad36a812142d031203453a751b.jpg"
+          },
+          "logo": {
+            "src": "logo/2026/0daf3e6e5588590acf175cb4df1b0dbfeb31dd0d.png"
+          },
+          "link": "https://www.bilibili.com/video/BV1W6s869EBZ"
+        }
+      }
+    ]
+  },
+  {
+    "date": "2026-11-22",
+    "refs": [
+      {
+        "name": "全程回顾已上线，精彩一网打尽",
+        "id": "2026-11-22-h22-t1005",
+        "tags": ["img"],
+        "tid": [1005],
+        "config": {
+          "type": "simple-image",
+          "layer": {
+            "src": "2026-11-22-h22-t1005/44a8c82f7f062e1d479b88940598ed073b3a4a4b.png"
+          },
+          "logo": {
+            "src": "logo/2026/95aaa05e22b579d315f340e1e6570c91fe9f3fe6.png"
+          },
+          "link": "https://www.bilibili.com/bangumi/play/ep7963475"
+        }
+      }
+    ]
+  },
+  {
+    "date": "2026-11-23",
+    "refs": [
+      {
+        "name": "「鸣潮」",
+        "id": "2026-11-23-h12-t1008",
+        "tags": ["img"],
+        "tid": [1008],
+        "config": {
+          "type": "simple-image",
+          "layer": {
+            "src": "2026-11-23-h12-t1008/3126426d6e13950f3d15e0c9d29b8aefb7145760.png"
+          },
+          "logo": {
+            "src": "logo/2026/6820a20d2033f786aaf3d4a069cda5c74f8b9922.png"
+          },
+          "link": "https://www.bilibili.com/video/BV1jKsq6cEEP/"
         }
       }
     ]

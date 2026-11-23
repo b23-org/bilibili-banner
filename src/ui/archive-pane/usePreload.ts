@@ -45,6 +45,7 @@ export function usePreload(srcs: string[], refId?: string): PreloadStatus {
       src,
     }));
 
+    // TODO 统一接口调用为 loadRefAssets
     const task = refId
       ? loadRefAssets(refId, entries, controller.signal)
       : preloadResources(entries, { signal: controller.signal });

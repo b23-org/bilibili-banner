@@ -1580,7 +1580,14 @@
             }
           ],
           "extensions": {
-            "snow": {}
+            "snow": {
+              "assets": {
+                "snowflake": {
+                  "type": "image",
+                  "src": "extensions/snow/snowflake.png"
+                }
+              }
+            }
           }
         }
       }
@@ -2773,7 +2780,18 @@
             }
           ],
           "extensions": {
-            "petals": {}
+            "petals": {
+              "assets": {
+                "petalPrimary": {
+                  "type": "image",
+                  "src": "extensions/petals/7d2825f4034bb8106d1ee1d9adcb04d1343ad404.png"
+                },
+                "petalSecondary": {
+                  "type": "image",
+                  "src": "extensions/petals/09ebd16b92ed9f96ae052300c4b3cbe450e4a274.png"
+                }
+              }
+            }
           }
         }
       }

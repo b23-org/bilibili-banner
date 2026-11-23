@@ -10,6 +10,13 @@ export class RefFailedError extends Error {
   }
 }
 
+/** 在 Renderer 动态模块加载前执行同一套失败 Ref 短路。 */
+export function assertRefNotFailed(refId: string): void {
+  if (store.isRefFailed(refId)) {
+    throw new RefFailedError(refId);
+  }
+}
+
 /**
  * 统一资产门面服务
  * - 前置拦截：已标记失败的 ref 直接抛出 RefFailedError，零网络请求直拒
@@ -22,9 +29,7 @@ export async function loadRefAssets(
   signal: AbortSignal,
   timeoutMs = 20_000,
 ): Promise<AssetMap> {
-  if (store.isRefFailed(refId)) {
-    throw new RefFailedError(refId);
-  }
+  assertRefNotFailed(refId);
 
   try {
     return await preloadResources(entries, { signal, timeoutMs });

@@ -1,10 +1,6 @@
-import { resolveAssetUrl } from "../../core/preload";
-import { waitForMedia } from "../helper";
+import type { AssetMap } from "../../core/asset-map";
+import { preloadResources } from "../../core/preload";
 import type { BannerExtension, BannerExtensionContext } from "./core";
-
-const SNOW_TEXTURES = [
-  resolveAssetUrl("extensions/snow/snowflake.png"),
-] as const;
 
 function clamp(v: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, v));
@@ -54,15 +50,6 @@ export class SnowParticleSystem {
     this.boundFocus = this.handleFocus.bind(this);
   }
 
-  async start(
-    container: HTMLElement,
-    srcs: string[],
-    signal?: AbortSignal,
-  ): Promise<void> {
-    const textures = await this.loadTextures(srcs, signal);
-    await this.startWithTextures(container, textures, signal);
-  }
-
   async startWithTextures(
     container: HTMLElement,
     textures: HTMLImageElement[],
@@ -88,20 +75,6 @@ export class SnowParticleSystem {
       console.warn("[SnowParticleSystem] 初始化失败:", e);
       this.destroy();
     }
-  }
-
-  private async loadTextures(
-    srcs: string[],
-    signal?: AbortSignal,
-  ): Promise<HTMLImageElement[]> {
-    return Promise.all(
-      srcs.map(async (src) => {
-        const img = new Image();
-        img.src = src;
-        await waitForMedia(img, signal);
-        return img;
-      }),
-    );
   }
 
   private createCanvas(): void {
@@ -288,6 +261,7 @@ export class SnowParticleSystem {
   }
 
   destroy(): void {
+    if (this.destroyed) return;
     this.destroyed = true;
     this.started = false;
     cancelAnimationFrame(this.rafId);
@@ -307,36 +281,43 @@ export class SnowParticleSystem {
     this.ctx = null;
     this.container = null;
 
-    for (const img of this.textures) {
-      img.removeAttribute("src");
-    }
+    // 图片由扩展的 AssetMap 持有，粒子系统只解除借用引用。
     this.textures = [];
     this.particles = [];
   }
 }
 
 export default class SnowExtension implements BannerExtension {
+  private assets: AssetMap | null = null;
   private textures: HTMLImageElement[] = [];
   private system: SnowParticleSystem | null = null;
+  private disposed = false;
 
   private disposeSystem(): void {
     this.system?.destroy();
     this.system = null;
   }
 
-  async prepare(_context: BannerExtensionContext): Promise<boolean> {
-    this.textures = await Promise.all(
-      SNOW_TEXTURES.map(async (src) => {
-        const img = new Image();
-        img.src = src;
-        await waitForMedia(img, _context.signal);
-        return img;
-      }),
+  async prepare(context: BannerExtensionContext): Promise<boolean> {
+    const config = context.config.extensions?.snow;
+    if (!config || this.disposed) return false;
+
+    const assets = await preloadResources(
+      [{ type: "image", src: config.assets.snowflake.src }],
+      { signal: context.signal, timeoutMs: 20_000 },
     );
+    if (this.disposed || context.signal.aborted) {
+      assets.dispose();
+      return false;
+    }
+
+    this.assets = assets;
+    this.textures = [assets.getImage(config.assets.snowflake.src)];
     return true;
   }
 
   async mount(context: BannerExtensionContext): Promise<void> {
+    if (this.disposed || context.signal.aborted || !this.assets) return;
     this.disposeSystem();
 
     const system = new SnowParticleSystem();
@@ -349,10 +330,11 @@ export default class SnowExtension implements BannerExtension {
   }
 
   dispose(): void {
+    if (this.disposed) return;
+    this.disposed = true;
     this.disposeSystem();
-    for (const texture of this.textures) {
-      texture.removeAttribute("src");
-    }
     this.textures = [];
+    this.assets?.dispose();
+    this.assets = null;
   }
 }

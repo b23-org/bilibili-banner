@@ -1,6 +1,9 @@
 import type { BannerConfig, BannerRef } from "../types";
+import { assertSeasonalCapabilities } from "./capabilities";
 import { OfficialRenderer } from "./official/OfficialRenderer";
 import { SimpleImageRenderer } from "./SimpleImageRenderer";
+
+export type RuntimeErrorHandler = (error: unknown) => void;
 
 export interface Renderer {
   /**
@@ -23,7 +26,7 @@ export interface Renderer {
    * 阶段三：动画与交互启动阶段
    * - 启动 RAF、绑定事件监听、启动物理模拟或交互循环
    */
-  start(): void;
+  start(onRuntimeError?: RuntimeErrorHandler): void;
 
   /**
    * 阶段四：资源销毁阶段（必须幂等，允许从任意前序阶段安全调用）
@@ -35,17 +38,47 @@ export interface Renderer {
 }
 
 /**
- * 同步工厂函数：根据配置返回对应的 Renderer 实现
+ * 主包异步工厂。季节能力通过前不会触发对应动态模块请求。
  */
-export function createRenderer(config: BannerConfig): Renderer {
+export async function createRenderer(
+  config: BannerConfig,
+  signal: AbortSignal,
+): Promise<Renderer> {
+  throwIfAborted(signal);
   switch (config.type) {
     case "simple-image":
       return new SimpleImageRenderer();
     case "official_2021":
       return new OfficialRenderer();
+    case "spring_2022": {
+      assertSeasonalCapabilities(config.type);
+      throwIfAborted(signal);
+      const { SpringRenderer } = await import("./spring/SpringRenderer");
+      throwIfAborted(signal);
+      return new SpringRenderer();
+    }
+    case "summer_2022": {
+      assertSeasonalCapabilities(config.type);
+      throwIfAborted(signal);
+      const { SummerRenderer } = await import("./summer/SummerRenderer");
+      throwIfAborted(signal);
+      return new SummerRenderer();
+    }
+    case "autumn_2022": {
+      assertSeasonalCapabilities(config.type);
+      throwIfAborted(signal);
+      const { AutumnRenderer } = await import("./autumn/AutumnRenderer");
+      throwIfAborted(signal);
+      return new AutumnRenderer();
+    }
     default:
       throw new Error(
         `[createRenderer] 未知的 Banner 类型: ${(config as { type?: string }).type}`,
       );
   }
+}
+
+function throwIfAborted(signal: AbortSignal): void {
+  if (!signal.aborted) return;
+  throw signal.reason ?? new DOMException("Aborted", "AbortError");
 }

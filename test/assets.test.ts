@@ -2,7 +2,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AssetMap } from "../src/core/asset-map";
 import { loadRefAssets, RefFailedError } from "../src/core/loadRefAssets";
 import * as preloadModule from "../src/core/preload";
-import { resolveAssetUrl } from "../src/core/preload";
+import {
+  normalizeResourcePath,
+  preloadResources,
+  type ResourceResult,
+  ResourceTypeConflictError,
+  resolveAssetUrl,
+} from "../src/core/preload";
 import { store } from "../src/state/store";
 
 describe("AssetMap 作用域容器", () => {
@@ -18,6 +24,8 @@ describe("AssetMap 作用域容器", () => {
       cloneNode: vi.fn(() => ({
         tagName: "VIDEO",
         muted: false, // 模拟 cloneNode 丢失 muted 属性
+        defaultMuted: false,
+        playsInline: false,
         pause: vi.fn(),
         removeAttribute: vi.fn(),
         load: vi.fn(),
@@ -43,13 +51,15 @@ describe("AssetMap 作用域容器", () => {
     const assetMap = new AssetMap(resultMap, mockCleanups);
 
     // 首次取用：原始元素
-    const firstTake = assetMap.takeElement("assets/test.mp4");
+    const firstTake = assetMap.takeVideo("assets/test.mp4");
     expect(firstTake).toBe(originalVideo);
 
     // 再次取用：克隆节点且 muted 被强制设为 true
-    const secondTake = assetMap.takeElement("assets/test.mp4");
+    const secondTake = assetMap.takeVideo("assets/test.mp4");
     expect(secondTake).not.toBe(originalVideo);
     expect((secondTake as HTMLVideoElement).muted).toBe(true);
+    expect((secondTake as HTMLVideoElement).defaultMuted).toBe(true);
+    expect((secondTake as HTMLVideoElement).playsInline).toBe(true);
 
     // 验证第二次克隆追加了清理回调
     expect(mockCleanups.length).toBe(1);
@@ -76,8 +86,147 @@ describe("AssetMap 作用域容器", () => {
     assetMap.dispose();
     expect(executionOrder).toEqual([3, 2, 1]);
 
-    // dispose 后禁止再次 takeElement
-    expect(() => assetMap.takeElement("any")).toThrowError();
+    // dispose 后禁止再次读取资源
+    expect(() => assetMap.has("any")).toThrowError();
+  });
+
+  it("提供精确类型读取并一次性移交 ArrayBuffer", () => {
+    const buffer = new ArrayBuffer(8);
+    const assetMap = new AssetMap(
+      new Map<string, ResourceResult>([
+        ["atlas.json", { type: "json" as const, data: { frames: 3 } }],
+        ["sound.mp3", { type: "arrayBuffer" as const, data: buffer }],
+      ]),
+    );
+
+    expect(assetMap.getJson<{ frames: number }>("atlas.json").frames).toBe(3);
+    expect(assetMap.takeArrayBuffer("sound.mp3")).toBe(buffer);
+    expect(assetMap.has("sound.mp3")).toBe(false);
+    expect(() => assetMap.takeArrayBuffer("sound.mp3")).toThrowError();
+  });
+
+  it("读取与 taken 所有权使用 canonical path", () => {
+    const image = {
+      cloneNode: vi.fn(() => ({ removeAttribute: vi.fn() })),
+    } as unknown as HTMLImageElement;
+    const assetMap = new AssetMap(
+      new Map<string, ResourceResult>([
+        ["banner/image.png", { type: "image", element: image }],
+      ]),
+    );
+
+    expect(assetMap.takeImage("banner/./image.png")).toBe(image);
+    expect(assetMap.takeImage("banner//image.png")).not.toBe(image);
+  });
+});
+
+describe("preloadResources 资源契约", () => {
+  it("规范化相对路径并拒绝越界路径", () => {
+    expect(normalizeResourcePath("banner/./image.png")).toBe(
+      "banner/image.png",
+    );
+    expect(() => normalizeResourcePath("../secret.png")).toThrowError();
+    expect(() =>
+      normalizeResourcePath("https://example.com/a.png"),
+    ).toThrowError();
+  });
+
+  it("同一 canonical src 声明为不同传输类型时立即失败", async () => {
+    await expect(
+      preloadResources([
+        { type: "image", src: "banner/./asset.bin" },
+        { type: "arrayBuffer", src: "banner/asset.bin" },
+      ]),
+    ).rejects.toBeInstanceOf(ResourceTypeConflictError);
+  });
+
+  it("视频 metadata probe 完成后不泄漏离屏临时样式", async () => {
+    const style = {
+      objectFit: "",
+      position: "",
+      width: "",
+      height: "",
+      opacity: "",
+      pointerEvents: "",
+      removeProperty: vi.fn((name: string) => {
+        switch (name) {
+          case "position":
+            style.position = "";
+            break;
+          case "width":
+            style.width = "";
+            break;
+          case "height":
+            style.height = "";
+            break;
+          case "opacity":
+            style.opacity = "";
+            break;
+          case "pointer-events":
+            style.pointerEvents = "";
+            break;
+        }
+        return "";
+      }),
+    } as unknown as CSSStyleDeclaration;
+
+    class FakeVideo extends EventTarget {
+      public muted = false;
+      public defaultMuted = false;
+      public loop = false;
+      public playsInline = false;
+      public style = style;
+      public pause = vi.fn();
+      public load = vi.fn();
+      public remove = vi.fn();
+      private source = "";
+
+      public set src(value: string) {
+        this.source = value;
+        if (value) {
+          queueMicrotask(() => this.dispatchEvent(new Event("loadedmetadata")));
+        }
+      }
+
+      public get src(): string {
+        return this.source;
+      }
+
+      public removeAttribute(name: string): void {
+        if (name === "src") this.source = "";
+      }
+    }
+
+    const video = new FakeVideo();
+    vi.stubGlobal("document", {
+      createElement: () => video,
+      body: { appendChild: vi.fn() },
+    });
+    vi.stubGlobal("fetch", async () => ({
+      ok: true,
+      status: 200,
+      blob: async () => new Blob(["video"]),
+    }));
+    vi.stubGlobal("URL", {
+      createObjectURL: () => "blob:video",
+      revokeObjectURL: vi.fn(),
+    });
+
+    try {
+      const assets = await preloadResources([
+        { type: "video", src: "banner/video.mp4" },
+      ]);
+      expect(assets.getVideo("banner/video.mp4")).toBe(video);
+      expect(style.position).toBe("");
+      expect(style.width).toBe("");
+      expect(style.height).toBe("");
+      expect(style.opacity).toBe("");
+      expect(style.pointerEvents).toBe("");
+      expect(style.objectFit).toBe("cover");
+      assets.dispose();
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });
 
@@ -126,6 +275,22 @@ describe("loadRefAssets 资产门面", () => {
     ).rejects.toThrow();
 
     expect(store.isRefFailed("aborted-ref-id")).toBe(false);
+  });
+
+  it("未伴随调用方 signal 的 AbortError 仍属于资源失败", async () => {
+    vi.spyOn(preloadModule, "preloadResources").mockRejectedValue(
+      new DOMException("Decoder aborted", "AbortError"),
+    );
+
+    await expect(
+      loadRefAssets(
+        "unexpected-abort-ref-id",
+        [],
+        new AbortController().signal,
+      ),
+    ).rejects.toThrow();
+
+    expect(store.isRefFailed("unexpected-abort-ref-id")).toBe(true);
   });
 });
 
@@ -195,16 +360,13 @@ describe("resolveAssetUrl 资源路径解析器", () => {
       );
     });
 
-    it("Extensions 资源映射", () => {
+    it("季节 Banner 与轻量 Extensions 资源映射", () => {
       expect(resolveAssetUrl("extensions/snow/snowflake.png")).toBe(
         "/assets/extensions/snow/snowflake.png",
       );
-      expect(resolveAssetUrl("extensions/autumn/")).toBe(
-        "/assets/extensions/autumn/",
-      );
-      expect(resolveAssetUrl("extensions/spring/video/webglLoop.mp4")).toBe(
-        "/assets/extensions/spring/video/webglLoop.mp4",
-      );
+      expect(
+        resolveAssetUrl("2022-03-15-h00-t0-game/video/webglLoop.mp4"),
+      ).toBe("/assets/2022/03/2022-03-15-h00-t0-game/video/webglLoop.mp4");
       expect(
         resolveAssetUrl(
           "extensions/petals/7d2825f4034bb8106d1ee1d9adcb04d1343ad404.png",

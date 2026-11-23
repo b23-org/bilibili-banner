@@ -23,7 +23,7 @@ export function isValidYear(year: string): boolean {
 }
 
 /**
- * 根据查询条件（年份、Tag、排序）过滤并排序 BannerEntry
+ * 根据查询条件过滤 BannerEntry，按日期、首个 ref ID 同向排序，保留 refs 内部顺序
  */
 export function queryEntries(
   year: string | null,
@@ -36,11 +36,12 @@ export function queryEntries(
     ? source.filter((entry) => entry.refs.some((ref) => ref.tags.includes(tag)))
     : [...source];
 
-  return filtered.sort((a, b) =>
-    order === "asc"
-      ? a.date.localeCompare(b.date)
-      : b.date.localeCompare(a.date),
-  );
+  return filtered.sort((a, b) => {
+    const comparison =
+      a.date.localeCompare(b.date) ||
+      (a.refs[0]?.id ?? "").localeCompare(b.refs[0]?.id ?? "");
+    return order === "asc" ? comparison : -comparison;
+  });
 }
 
 /**

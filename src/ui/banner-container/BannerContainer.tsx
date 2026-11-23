@@ -29,6 +29,11 @@ export function BannerContainer(): JSX.Element {
     }
   }, [activeRef]);
 
+  // 全局 Engine 仅在舞台组件真正卸载（含 HMR）时销毁。
+  useEffect(() => {
+    return () => bannerEngine.dispose();
+  }, []);
+
   return (
     <div className="banner-stage">
       {/* 顶部横幅舞台视口（由 bannerEngine 驱动渲染） */}

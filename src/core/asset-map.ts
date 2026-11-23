@@ -1,7 +1,73 @@
 import type { ResourceResult } from "./preload";
 
+export class InvalidResourcePathError extends Error {
+  constructor(
+    public readonly src: string,
+    reason: string,
+  ) {
+    super(`Invalid resource path [${src}]: ${reason}`);
+    this.name = "InvalidResourcePathError";
+  }
+}
+
+export function normalizeResourcePath(src: string): string {
+  if (src.length === 0) {
+    throw new InvalidResourcePathError(src, "path is empty");
+  }
+  if (src.trim() !== src) {
+    throw new InvalidResourcePathError(
+      src,
+      "surrounding whitespace is forbidden",
+    );
+  }
+  if (/^(?:[a-z][a-z\d+.-]*:|\/\/)/i.test(src)) {
+    throw new InvalidResourcePathError(
+      src,
+      "URLs and URI schemes are forbidden",
+    );
+  }
+  if (src.startsWith("/")) {
+    throw new InvalidResourcePathError(src, "a leading slash is forbidden");
+  }
+  if (src.includes("\\")) {
+    throw new InvalidResourcePathError(src, "backslashes are forbidden");
+  }
+  if (src.includes("?") || src.includes("#")) {
+    throw new InvalidResourcePathError(
+      src,
+      "query strings and hashes are forbidden",
+    );
+  }
+  if (
+    Array.from(src).some((character) => {
+      const code = character.charCodeAt(0);
+      return code <= 0x1f || code === 0x7f;
+    })
+  ) {
+    throw new InvalidResourcePathError(src, "control characters are forbidden");
+  }
+
+  const segments = src.split("/");
+  if (segments.includes("..")) {
+    throw new InvalidResourcePathError(
+      src,
+      "parent path segments are forbidden",
+    );
+  }
+  const canonical = segments
+    .filter((segment) => segment && segment !== ".")
+    .join("/");
+  if (!canonical) {
+    throw new InvalidResourcePathError(
+      src,
+      "path does not identify a resource",
+    );
+  }
+  return canonical;
+}
+
 export class AssetMap {
-  private readonly results: ReadonlyMap<string, ResourceResult>;
+  private readonly results: Map<string, ResourceResult>;
   private readonly taken = new Set<string>();
   private readonly cleanups: Array<() => void>;
   private disposed = false;
@@ -14,65 +80,41 @@ export class AssetMap {
     this.cleanups = initialCleanups;
   }
 
-  public get(src: string): ResourceResult | undefined {
-    return this.results.get(src);
-  }
-
   public has(src: string): boolean {
-    return this.results.has(src);
+    this.assertAvailable();
+    return this.results.has(normalizeResourcePath(src));
   }
 
-  /**
-   * 索取 DOM 渲染元素
-   * - 首次调用：返回原始节点
-   * - 重复调用：调用 cloneNode(true) 克隆节点
-   * - 若为视频克隆节点，显式补全 clone.muted = true，并注册解码器释放清理回调
-   */
-  public takeElement(src: string): HTMLImageElement | HTMLVideoElement {
-    if (this.disposed) {
-      throw new Error(`[AssetMap] Cannot take element after dispose: ${src}`);
-    }
-    const res = this.results.get(src);
-    if (!res || (res.type !== "image" && res.type !== "video")) {
-      throw new Error(`[AssetMap] Asset is not an image or video: ${src}`);
-    }
-
-    if (!this.taken.has(src)) {
-      this.taken.add(src);
-      return res.element;
-    }
-
-    // 第二次及后续使用：克隆节点
-    const clone = res.element.cloneNode(true) as
-      | HTMLImageElement
-      | HTMLVideoElement;
-
-    const isVideo =
-      (typeof HTMLVideoElement !== "undefined" &&
-        clone instanceof HTMLVideoElement) ||
-      (clone as HTMLElement).tagName === "VIDEO";
-
-    if (isVideo) {
-      (clone as HTMLVideoElement).muted = true; // 确保克隆视频自动播放不被拦截
-      this.cleanups.push(() => {
-        (clone as HTMLVideoElement).pause();
-        clone.removeAttribute("src");
-        (clone as HTMLVideoElement).load();
-      });
-    } else {
-      this.cleanups.push(() => {
-        clone.removeAttribute("src");
-      });
-    }
-
-    return clone;
+  public getImage(src: string): HTMLImageElement {
+    const result = this.requireResult(src, "image");
+    return result.element;
   }
 
-  /**
-   * 释放所有底层资源与硬件解码上下文
-   * - 按注册顺序的【倒序】执行，确保克隆节点先解构，最后撤销原始 Blob URL
-   * - 具备容错性与幂等性
-   */
+  public getVideo(src: string): HTMLVideoElement {
+    const result = this.requireResult(src, "video");
+    return result.element;
+  }
+
+  public takeImage(src: string): HTMLImageElement {
+    return this.takeMedia(src, "image");
+  }
+
+  public takeVideo(src: string): HTMLVideoElement {
+    return this.takeMedia(src, "video");
+  }
+
+  public getJson<T>(src: string): T {
+    const result = this.requireResult(src, "json");
+    return result.data as T;
+  }
+
+  /** 将二进制所有权一次性移交给调用方，并解除 AssetMap 对它的引用。 */
+  public takeArrayBuffer(src: string): ArrayBuffer {
+    const result = this.requireResult(src, "arrayBuffer");
+    this.results.delete(normalizeResourcePath(src));
+    return result.data;
+  }
+
   public dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
@@ -80,11 +122,72 @@ export class AssetMap {
     for (let i = this.cleanups.length - 1; i >= 0; i--) {
       try {
         this.cleanups[i]?.();
-      } catch (err) {
-        console.warn("[AssetMap] Cleanup hook error:", err);
+      } catch (error) {
+        console.warn("[AssetMap] Cleanup hook error:", error);
       }
     }
     this.cleanups.length = 0;
     this.taken.clear();
+    this.results.clear();
+  }
+
+  private takeMedia(src: string, type: "image"): HTMLImageElement;
+  private takeMedia(src: string, type: "video"): HTMLVideoElement;
+  private takeMedia(
+    src: string,
+    type: "image" | "video",
+  ): HTMLImageElement | HTMLVideoElement {
+    const canonicalSrc = normalizeResourcePath(src);
+    const result = this.requireResult(src, type);
+    if (!this.taken.has(canonicalSrc)) {
+      this.taken.add(canonicalSrc);
+      return result.element;
+    }
+
+    const clone = result.element.cloneNode(true) as
+      | HTMLImageElement
+      | HTMLVideoElement;
+    if (type === "video") {
+      const video = clone as HTMLVideoElement;
+      video.muted = true;
+      video.defaultMuted = true;
+      video.playsInline = true;
+      this.cleanups.push(() => {
+        video.pause();
+        video.removeAttribute("src");
+        video.load();
+      });
+      return video;
+    }
+
+    const image = clone as HTMLImageElement;
+    this.cleanups.push(() => image.removeAttribute("src"));
+    return image;
+  }
+
+  private requireExisting(src: string): ResourceResult {
+    this.assertAvailable(src);
+    const result = this.results.get(normalizeResourcePath(src));
+    if (!result) throw new Error(`[AssetMap] Asset not found: ${src}`);
+    return result;
+  }
+
+  private requireResult<T extends ResourceResult["type"]>(
+    src: string,
+    type: T,
+  ): Extract<ResourceResult, { type: T }> {
+    const result = this.requireExisting(src);
+    if (result.type !== type) {
+      throw new Error(
+        `[AssetMap] Asset [${src}] has type ${result.type}, expected ${type}`,
+      );
+    }
+    return result as Extract<ResourceResult, { type: T }>;
+  }
+
+  private assertAvailable(src?: string): void {
+    if (!this.disposed) return;
+    const suffix = src ? `: ${src}` : "";
+    throw new Error(`[AssetMap] Cannot read assets after dispose${suffix}`);
   }
 }

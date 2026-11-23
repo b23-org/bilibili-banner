@@ -1397,14 +1397,267 @@
         "tags": ["interactive"],
         "tid": [0],
         "config": {
-          "type": "official_2021",
-          "layers": [
-            {
-              "resources": []
+          "type": "spring_2022",
+          "assets": {
+            "idleVideo": {
+              "type": "video",
+              "src": "2022-03-15-h00-t0-game/video/webglLoop.mp4"
+            },
+            "transitionVideo": {
+              "type": "video",
+              "src": "2022-03-15-h00-t0-game/video/transition.mp4"
+            },
+            "uiFont": {
+              "type": "font",
+              "src": "2022-03-15-h00-t0-game/font/VonwaonBitmap-12px.woff2",
+              "family": "Vonwaon"
+            },
+            "shareTextFont": {
+              "type": "font",
+              "src": "2022-03-15-h00-t0-game/font/eg3s0Wl9p3.ttf",
+              "family": "FZLanTYJW"
+            },
+            "shareScoreFont": {
+              "type": "font",
+              "src": "2022-03-15-h00-t0-game/font/cKILLYSZ6K.ttf",
+              "family": "HighPixel7"
+            },
+            "guidePage01": {
+              "type": "image",
+              "src": "2022-03-15-h00-t0-game/guide/1.png"
+            },
+            "guidePage02": {
+              "type": "image",
+              "src": "2022-03-15-h00-t0-game/guide/2.png"
+            },
+            "guidePage03": {
+              "type": "image",
+              "src": "2022-03-15-h00-t0-game/guide/3.png"
+            },
+            "guidePage04": {
+              "type": "image",
+              "src": "2022-03-15-h00-t0-game/guide/4.png"
+            },
+            "guidePage05": {
+              "type": "image",
+              "src": "2022-03-15-h00-t0-game/guide/5.png"
+            },
+            "guidePage06": {
+              "type": "image",
+              "src": "2022-03-15-h00-t0-game/guide/6.png"
+            },
+            "guidePage07": {
+              "type": "image",
+              "src": "2022-03-15-h00-t0-game/guide/7.png"
+            },
+            "guidePage08": {
+              "type": "image",
+              "src": "2022-03-15-h00-t0-game/guide/8.png"
+            },
+            "guidePage09": {
+              "type": "image",
+              "src": "2022-03-15-h00-t0-game/guide/9.png"
+            },
+            "guidePage10": {
+              "type": "image",
+              "src": "2022-03-15-h00-t0-game/guide/10.png"
+            },
+            "guidePage11": {
+              "type": "image",
+              "src": "2022-03-15-h00-t0-game/guide/11.png"
+            },
+            "guideArrow": {
+              "type": "image",
+              "src": "2022-03-15-h00-t0-game/guide/arrow.png"
+            },
+            "guideBook": {
+              "type": "image",
+              "src": "2022-03-15-h00-t0-game/guide/book.png"
+            },
+            "guideBubble": {
+              "type": "image",
+              "src": "2022-03-15-h00-t0-game/guide/bubble.png"
+            },
+            "guideBubbleOption": {
+              "type": "image",
+              "src": "2022-03-15-h00-t0-game/guide/bubble_option.png"
+            },
+            "guideEndCover": {
+              "type": "image",
+              "src": "2022-03-15-h00-t0-game/guide/end_cover.png"
+            },
+            "guideExit": {
+              "type": "image",
+              "src": "2022-03-15-h00-t0-game/guide/exit.png"
+            },
+            "guideShare": {
+              "type": "image",
+              "src": "2022-03-15-h00-t0-game/guide/share.png"
+            },
+            "guideShareBackground": {
+              "type": "image",
+              "src": "2022-03-15-h00-t0-game/guide/share_bg.png"
+            },
+            "guideClose": {
+              "type": "image",
+              "src": "2022-03-15-h00-t0-game/guide/x.png"
+            },
+            "player22Image": {
+              "type": "image",
+              "src": "2022-03-15-h00-t0-game/sprite/22.png"
+            },
+            "player22Atlas": {
+              "type": "json",
+              "src": "2022-03-15-h00-t0-game/sprite/22.json"
+            },
+            "character33Image": {
+              "type": "image",
+              "src": "2022-03-15-h00-t0-game/sprite/33.png"
+            },
+            "character33Atlas": {
+              "type": "json",
+              "src": "2022-03-15-h00-t0-game/sprite/33.json"
+            },
+            "countImage": {
+              "type": "image",
+              "src": "2022-03-15-h00-t0-game/sprite/count.png"
+            },
+            "countAtlas": {
+              "type": "json",
+              "src": "2022-03-15-h00-t0-game/sprite/count.json"
+            },
+            "backgroundSky": {
+              "type": "image",
+              "src": "2022-03-15-h00-t0-game/sprite/background/sky.png"
+            },
+            "backgroundMountain": {
+              "type": "image",
+              "src": "2022-03-15-h00-t0-game/sprite/background/mountain.png"
+            },
+            "backgroundClouds": {
+              "type": "image",
+              "src": "2022-03-15-h00-t0-game/sprite/background/clouds.png"
+            },
+            "backgroundNear": {
+              "type": "image",
+              "src": "2022-03-15-h00-t0-game/sprite/background/near.png"
+            },
+            "backgroundSpace": {
+              "type": "image",
+              "src": "2022-03-15-h00-t0-game/sprite/background/space.png"
+            },
+            "birdImage": {
+              "type": "image",
+              "src": "2022-03-15-h00-t0-game/sprite/bird/bird.png"
+            },
+            "birdAtlas": {
+              "type": "json",
+              "src": "2022-03-15-h00-t0-game/sprite/bird/bird.json"
+            },
+            "birdNumbersImage": {
+              "type": "image",
+              "src": "2022-03-15-h00-t0-game/sprite/bird/numbers.png"
+            },
+            "birdNumbersSmallImage": {
+              "type": "image",
+              "src": "2022-03-15-h00-t0-game/sprite/bird/numbers2.png"
+            },
+            "leaf01Image": {
+              "type": "image",
+              "src": "2022-03-15-h00-t0-game/sprite/leaves/leaves1.png"
+            },
+            "leaf02Image": {
+              "type": "image",
+              "src": "2022-03-15-h00-t0-game/sprite/leaves/leaves2.png"
+            },
+            "leaf03Image": {
+              "type": "image",
+              "src": "2022-03-15-h00-t0-game/sprite/leaves/leaves3.png"
+            },
+            "leaf04Image": {
+              "type": "image",
+              "src": "2022-03-15-h00-t0-game/sprite/leaves/leaves4.png"
+            },
+            "shamrock01Image": {
+              "type": "image",
+              "src": "2022-03-15-h00-t0-game/sprite/shamrocks/shamrock1.png"
+            },
+            "shamrock01Atlas": {
+              "type": "json",
+              "src": "2022-03-15-h00-t0-game/sprite/shamrocks/shamrock1.json"
+            },
+            "shamrock02Image": {
+              "type": "image",
+              "src": "2022-03-15-h00-t0-game/sprite/shamrocks/shamrock2.png"
+            },
+            "shamrock02Atlas": {
+              "type": "json",
+              "src": "2022-03-15-h00-t0-game/sprite/shamrocks/shamrock2.json"
+            },
+            "shamrock03Image": {
+              "type": "image",
+              "src": "2022-03-15-h00-t0-game/sprite/shamrocks/shamrock3.png"
+            },
+            "shamrock03Atlas": {
+              "type": "json",
+              "src": "2022-03-15-h00-t0-game/sprite/shamrocks/shamrock3.json"
+            },
+            "shamrock04Image": {
+              "type": "image",
+              "src": "2022-03-15-h00-t0-game/sprite/shamrocks/shamrock4.png"
+            },
+            "shamrock04Atlas": {
+              "type": "json",
+              "src": "2022-03-15-h00-t0-game/sprite/shamrocks/shamrock4.json"
+            },
+            "shamrockTrapImage": {
+              "type": "image",
+              "src": "2022-03-15-h00-t0-game/sprite/shamrocks/shamrock_trap.png"
+            },
+            "shamrockTrapAtlas": {
+              "type": "json",
+              "src": "2022-03-15-h00-t0-game/sprite/shamrocks/shamrock_trap.json"
+            },
+            "shamrockLuckyImage": {
+              "type": "image",
+              "src": "2022-03-15-h00-t0-game/sprite/shamrocks/shamrock_lucky.png"
+            },
+            "shamrockLuckyAtlas": {
+              "type": "json",
+              "src": "2022-03-15-h00-t0-game/sprite/shamrocks/shamrock_lucky.json"
+            },
+            "wind01Image": {
+              "type": "image",
+              "src": "2022-03-15-h00-t0-game/sprite/wind/wind1.png"
+            },
+            "wind01Atlas": {
+              "type": "json",
+              "src": "2022-03-15-h00-t0-game/sprite/wind/wind1.json"
+            },
+            "wind02Image": {
+              "type": "image",
+              "src": "2022-03-15-h00-t0-game/sprite/wind/wind2.png"
+            },
+            "wind02Atlas": {
+              "type": "json",
+              "src": "2022-03-15-h00-t0-game/sprite/wind/wind2.json"
+            },
+            "wind03Image": {
+              "type": "image",
+              "src": "2022-03-15-h00-t0-game/sprite/wind/wind3.png"
+            },
+            "wind03Atlas": {
+              "type": "json",
+              "src": "2022-03-15-h00-t0-game/sprite/wind/wind3.json"
+            },
+            "wind04Image": {
+              "type": "image",
+              "src": "2022-03-15-h00-t0-game/sprite/wind/wind4.png"
+            },
+            "wind04Atlas": {
+              "type": "json",
+              "src": "2022-03-15-h00-t0-game/sprite/wind/wind4.json"
             }
-          ],
-          "extensions": {
-            "spring": {}
           },
           "logo": {
             "src": "logo/2022/ca375eb31fa90b8e23b88ed3433c2f60de1c2e6e.png"
@@ -2843,14 +3096,92 @@
         "tags": ["interactive"],
         "tid": [0],
         "config": {
-          "type": "official_2021",
-          "layers": [
-            {
-              "resources": []
+          "type": "summer_2022",
+          "assets": {
+            "emptyBackgroundVideo": {
+              "type": "video",
+              "src": "2022-08-06-h00-t0/SKE8wd45QU.webm"
+            },
+            "character22GamingVideo": {
+              "type": "video",
+              "src": "2022-08-06-h00-t0/0niZsL8MB2.webm"
+            },
+            "gameScreenVideo": {
+              "type": "video",
+              "src": "2022-08-06-h00-t0/d6e21ea6c0a43f5d04c46d6d3bf8c2be1f68fa52.webm"
+            },
+            "character33ReadingIdleVideo": {
+              "type": "video",
+              "src": "2022-08-06-h00-t0/jldzj4Xjg6.webm"
+            },
+            "character33PutDownPhoneVideo": {
+              "type": "video",
+              "src": "2022-08-06-h00-t0/wVMuVaizdV.webm"
+            },
+            "character33PickupPhoneVideo": {
+              "type": "video",
+              "src": "2022-08-06-h00-t0/Mkq24Q07yp.webm"
+            },
+            "character33FlipBookVideo": {
+              "type": "video",
+              "src": "2022-08-06-h00-t0/Dxra9kefPp.webm"
+            },
+            "character33RubEyesVideo": {
+              "type": "video",
+              "src": "2022-08-06-h00-t0/eyVg5JzCuv.webm"
+            },
+            "rainGatherVideo": {
+              "type": "video",
+              "src": "2022-08-06-h00-t0/YGFpy87q1A.webm"
+            },
+            "rainFallVideo": {
+              "type": "video",
+              "src": "2022-08-06-h00-t0/ea6faf4797a9a366c6ea84f99034b6621589ff1d.webm"
+            },
+            "decorationBackgroundImage": {
+              "type": "image",
+              "src": "2022-08-06-h00-t0/VQj06ftSDE.png"
+            },
+            "sceneBackgroundImage": {
+              "type": "image",
+              "src": "2022-08-06-h00-t0/NnTy0DIi2R.png"
+            },
+            "screenBlinkImage": {
+              "type": "image",
+              "src": "2022-08-06-h00-t0/Xm1kA7GtjO.png"
+            },
+            "phoneBackgroundImage": {
+              "type": "image",
+              "src": "2022-08-06-h00-t0/CwEe1GliH5.png"
+            },
+            "volumeOnImage": {
+              "type": "image",
+              "src": "2022-08-06-h00-t0/JSI0DJmtSC.png"
+            },
+            "volumeMutedImage": {
+              "type": "image",
+              "src": "2022-08-06-h00-t0/1WZCKslZAM.png"
+            },
+            "backgroundAudio": {
+              "type": "audio",
+              "src": "2022-08-06-h00-t0/5hXxHHvjtF.mp3"
+            },
+            "flipBookAudio": {
+              "type": "audio",
+              "src": "2022-08-06-h00-t0/CGa9nSkKhg.mp3"
+            },
+            "rubEyesAudio": {
+              "type": "audio",
+              "src": "2022-08-06-h00-t0/v1oD0nZzBH.mp3"
+            },
+            "pickupPhoneAudio": {
+              "type": "audio",
+              "src": "2022-08-06-h00-t0/5gPxskknWD.mp3"
+            },
+            "putDownPhoneAudio": {
+              "type": "audio",
+              "src": "2022-08-06-h00-t0/QJWxOXQtfA.mp3"
             }
-          ],
-          "extensions": {
-            "summer": {}
           },
           "logo": {
             "src": "logo/2022/5b8cfd2c03e653106b1c9c37ba2025e39afc0ad1.png"
@@ -3388,14 +3719,152 @@
         "tags": ["interactive"],
         "tid": [0],
         "config": {
-          "type": "official_2021",
-          "layers": [
-            {
-              "resources": []
+          "type": "autumn_2022",
+          "assets": {
+            "collapsedBackgroundVideo": {
+              "type": "video",
+              "src": "2022-09-24-h00-t0/main/2xv.mp4"
+            },
+            "mainSceneModel": {
+              "type": "model",
+              "src": "2022-09-24-h00-t0/main/main.glb"
+            },
+            "character22LeftModel": {
+              "type": "model",
+              "src": "2022-09-24-h00-t0/main/22_left.glb"
+            },
+            "character22RightModel": {
+              "type": "model",
+              "src": "2022-09-24-h00-t0/main/22_right.glb"
+            },
+            "character33LeftModel": {
+              "type": "model",
+              "src": "2022-09-24-h00-t0/main/33_left.glb"
+            },
+            "character33RightModel": {
+              "type": "model",
+              "src": "2022-09-24-h00-t0/main/33_right.glb"
+            },
+            "leftSceneModel": {
+              "type": "model",
+              "src": "2022-09-24-h00-t0/left/sub_scene_left.glb"
+            },
+            "seagullModel": {
+              "type": "model",
+              "src": "2022-09-24-h00-t0/left/seagull.glb"
+            },
+            "rightSceneModel": {
+              "type": "model",
+              "src": "2022-09-24-h00-t0/right/sub_scene_right.glb"
+            },
+            "bellModel": {
+              "type": "model",
+              "src": "2022-09-24-h00-t0/right/bell2.glb"
+            },
+            "leaf01Image": {
+              "type": "image",
+              "src": "2022-09-24-h00-t0/main/leaf01.png"
+            },
+            "leaf02Image": {
+              "type": "image",
+              "src": "2022-09-24-h00-t0/main/leaf02.png"
+            },
+            "leaf03Image": {
+              "type": "image",
+              "src": "2022-09-24-h00-t0/main/leaf03.png"
+            },
+            "butterflyImage": {
+              "type": "image",
+              "src": "2022-09-24-h00-t0/main/butterfly.png"
+            },
+            "peopleImage": {
+              "type": "image",
+              "src": "2022-09-24-h00-t0/left/peoples.png"
+            },
+            "seaImage": {
+              "type": "image",
+              "src": "2022-09-24-h00-t0/left/sea.png"
+            },
+            "seagullImage": {
+              "type": "image",
+              "src": "2022-09-24-h00-t0/left/seagull.png"
+            },
+            "whaleImage": {
+              "type": "image",
+              "src": "2022-09-24-h00-t0/left/whale.png"
+            },
+            "waterfallImage": {
+              "type": "image",
+              "src": "2022-09-24-h00-t0/right/waterfall.png"
+            },
+            "butterflyAtlas": {
+              "type": "json",
+              "src": "2022-09-24-h00-t0/main/butterfly.json"
+            },
+            "peopleAtlas": {
+              "type": "json",
+              "src": "2022-09-24-h00-t0/left/peoples.json"
+            },
+            "seaAtlas": {
+              "type": "json",
+              "src": "2022-09-24-h00-t0/left/sea.json"
+            },
+            "seagullAtlas": {
+              "type": "json",
+              "src": "2022-09-24-h00-t0/left/seagull.json"
+            },
+            "whaleAtlas": {
+              "type": "json",
+              "src": "2022-09-24-h00-t0/left/whale.json"
+            },
+            "waterfallAtlas": {
+              "type": "json",
+              "src": "2022-09-24-h00-t0/right/waterfall.json"
+            },
+            "mainBackgroundAudio": {
+              "type": "audio",
+              "src": "2022-09-24-h00-t0/main/bg.mp3"
+            },
+            "mainRecordingAudio": {
+              "type": "audio",
+              "src": "2022-09-24-h00-t0/main/recording.mp3"
+            },
+            "mainWalkAudio": {
+              "type": "audio",
+              "src": "2022-09-24-h00-t0/main/walk.mp3"
+            },
+            "leftBackgroundAudio": {
+              "type": "audio",
+              "src": "2022-09-24-h00-t0/left/bg.mp3"
+            },
+            "leftPeopleAudio": {
+              "type": "audio",
+              "src": "2022-09-24-h00-t0/left/peoples.mp3"
+            },
+            "leftBellAudio": {
+              "type": "audio",
+              "src": "2022-09-24-h00-t0/left/bell.mp3"
+            },
+            "leftWhaleAudio": {
+              "type": "audio",
+              "src": "2022-09-24-h00-t0/left/whale.mp3"
+            },
+            "rightBackgroundAudio": {
+              "type": "audio",
+              "src": "2022-09-24-h00-t0/right/bg.mp3"
+            },
+            "rightRainbowAudio": {
+              "type": "audio",
+              "src": "2022-09-24-h00-t0/right/rainbow.mp3"
+            },
+            "rightBellAudio": {
+              "type": "audio",
+              "src": "2022-09-24-h00-t0/right/bell.mp3"
+            },
+            "rightLeavesAudio": {
+              "type": "audio",
+              "src": "2022-09-24-h00-t0/right/leaves.mp3"
             }
-          ],
-          "extensions": {
-            "autumn": {}
           },
           "logo": {
             "src": "logo/2022/622017dd4b0140432962d3ce0c6db99d77d2e937.png"

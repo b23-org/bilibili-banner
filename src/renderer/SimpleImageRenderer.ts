@@ -10,8 +10,12 @@ export class SimpleImageRenderer implements Renderer {
   private assets: AssetMap | null = null;
   private banner: BannerRef<SimpleImageConfig> | null = null;
   private logoView = new LogoView();
+  private disposed = false;
 
   public async prepare(banner: BannerRef, signal: AbortSignal): Promise<void> {
+    if (this.disposed) {
+      throw new Error("[SimpleImageRenderer] Renderer is disposed");
+    }
     if (banner.config.type !== "simple-image") {
       throw new Error(
         `[SimpleImageRenderer] Invalid config type: ${banner.config.type}`,
@@ -27,16 +31,32 @@ export class SimpleImageRenderer implements Renderer {
       entries.push({ type: "image", src: banner.config.logo.src });
     }
 
-    this.assets = await loadRefAssets(banner.id, entries, signal);
+    const assets = await loadRefAssets(banner.id, entries, signal);
+    if (this.disposed || signal.aborted) {
+      assets.dispose();
+      throw (
+        signal.reason ??
+        new DOMException(
+          "SimpleImageRenderer disposed during prepare",
+          "AbortError",
+        )
+      );
+    }
+    this.assets = assets;
   }
 
   public mount(container: HTMLElement): void {
-    if (!this.assets || !this.banner) return;
+    if (this.disposed) {
+      throw new Error("[SimpleImageRenderer] Renderer is disposed");
+    }
+    if (!this.assets || !this.banner) {
+      throw new Error("[SimpleImageRenderer] Renderer is not prepared");
+    }
 
     this.wrapper = document.createElement("div");
     this.wrapper.className = "simple-image-banner";
 
-    const img = this.assets.takeElement(this.banner.config.layer.src);
+    const img = this.assets.takeImage(this.banner.config.layer.src);
     this.wrapper.appendChild(img);
     container.appendChild(this.wrapper);
 
@@ -48,6 +68,8 @@ export class SimpleImageRenderer implements Renderer {
   }
 
   public dispose(): void {
+    if (this.disposed) return;
+    this.disposed = true;
     this.logoView.dispose();
     if (this.wrapper) {
       this.wrapper.remove();

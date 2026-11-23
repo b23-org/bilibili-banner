@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { BannerEngine } from "../src/core/BannerEngine";
+import { CapabilityError } from "../src/renderer/capabilities";
 import type { Renderer } from "../src/renderer/Renderer";
 import * as rendererFactory from "../src/renderer/Renderer";
 import { store } from "../src/state/store";
@@ -36,7 +37,7 @@ describe("BannerEngine 与 RenderSession 调度竞态", () => {
     const engine = new BannerEngine();
     const createdRenderers: Renderer[] = [];
 
-    vi.spyOn(rendererFactory, "createRenderer").mockImplementation(() => {
+    vi.spyOn(rendererFactory, "createRenderer").mockImplementation(async () => {
       const mockR: Renderer = {
         prepare: vi.fn(
           async () => new Promise<void>((resolve) => setTimeout(resolve, 5)),
@@ -83,12 +84,72 @@ describe("BannerEngine 与 RenderSession 调度竞态", () => {
       dispose: vi.fn(),
     };
 
-    vi.spyOn(rendererFactory, "createRenderer").mockReturnValue(mockR);
+    vi.spyOn(rendererFactory, "createRenderer").mockResolvedValue(mockR);
 
     await engine.display(mockContainer, createMockBanner("crash-banner"));
 
     expect(mockR.dispose).toHaveBeenCalled();
     expect(store.isRefFailed("crash-banner")).toBe(true);
+    expect(mockContainer.getAttribute("data-state")).toBe("failed");
+  });
+
+  it("已失败 Ref 在 Renderer factory 前短路", async () => {
+    const engine = new BannerEngine();
+    const factorySpy = vi.spyOn(rendererFactory, "createRenderer");
+    store.markRefFailed("known-failure");
+
+    await engine.display(mockContainer, createMockBanner("known-failure"));
+
+    expect(factorySpy).not.toHaveBeenCalled();
+    expect(mockContainer.getAttribute("data-state")).toBe("failed");
+  });
+
+  it("CapabilityError 显示分类 Toast 但不写失败黑名单", async () => {
+    const engine = new BannerEngine();
+    const toastSpy = vi.spyOn(store, "showToast").mockImplementation(() => {});
+    vi.spyOn(rendererFactory, "createRenderer").mockRejectedValue(
+      new CapabilityError("summer_2022", ["slow-network"]),
+    );
+
+    await engine.display(mockContainer, createMockBanner("unsupported-banner"));
+
+    expect(toastSpy).toHaveBeenCalledWith("当前网络环境不适合加载此互动横幅");
+    expect(store.isRefFailed("unsupported-banner")).toBe(false);
+    expect(mockContainer.getAttribute("data-state")).toBe("failed");
+  });
+
+  it("未伴随 Session signal 的 AbortError 按真实失败处理", async () => {
+    const engine = new BannerEngine();
+    vi.spyOn(rendererFactory, "createRenderer").mockRejectedValue(
+      new DOMException("Unexpected abort", "AbortError"),
+    );
+
+    await engine.display(mockContainer, createMockBanner("unexpected-abort"));
+
+    expect(store.isRefFailed("unexpected-abort")).toBe(true);
+    expect(mockContainer.getAttribute("data-state")).toBe("failed");
+  });
+
+  it("running 后的 Renderer 致命错误回传 Engine 并进入 FailedBanner", async () => {
+    const engine = new BannerEngine();
+    let reportRuntimeError: ((error: unknown) => void) | undefined;
+    const mockR: Renderer = {
+      prepare: vi.fn(async () => {}),
+      mount: vi.fn(),
+      start: vi.fn((handler) => {
+        reportRuntimeError = handler;
+      }),
+      dispose: vi.fn(),
+    };
+    vi.spyOn(rendererFactory, "createRenderer").mockResolvedValue(mockR);
+
+    await engine.display(mockContainer, createMockBanner("runtime-crash"));
+    expect(mockContainer.getAttribute("data-state")).toBe("running");
+
+    reportRuntimeError?.(new Error("WebGL context lost"));
+
+    expect(mockR.dispose).toHaveBeenCalledTimes(1);
+    expect(store.isRefFailed("runtime-crash")).toBe(true);
     expect(mockContainer.getAttribute("data-state")).toBe("failed");
   });
 
@@ -102,7 +163,7 @@ describe("BannerEngine 与 RenderSession 调度竞态", () => {
     };
     const factorySpy = vi
       .spyOn(rendererFactory, "createRenderer")
-      .mockReturnValue(mockR);
+      .mockResolvedValue(mockR);
 
     const banner = createMockBanner("same-id");
 
@@ -137,8 +198,8 @@ describe("BannerEngine 与 RenderSession 调度竞态", () => {
       dispose: vi.fn(),
     };
     vi.spyOn(rendererFactory, "createRenderer")
-      .mockReturnValueOnce(mockR1)
-      .mockReturnValueOnce(mockR2);
+      .mockResolvedValueOnce(mockR1)
+      .mockResolvedValueOnce(mockR2);
 
     await engine.display(mockContainer, createMockBanner("style-test"));
     expect(mockContainer.getAttribute("style")).toBe(

@@ -164,14 +164,19 @@ flowchart LR
 ### 2. 双向孤儿与完整性检测
 校验流水线执行严格的“双向对齐”策略，不放过任何断链或无主切片：
 1. **正向资源存在性校验**：
-   Manifest 引用的所有切片（图层切片、视频、Logo）必须在物理磁盘真实存在。若不存在报 `missing-asset`。
+   Manifest 中所有 `src` 引用（图片、视频、JSON、音频、模型、字体、Logo 与扩展资源）必须在物理磁盘真实存在。若不存在报 `missing-asset`。
 2. **Logo 年份一致性校验**：
    校验 Banner 所属年份与引用的 `logo/YYYY/` 年份是否匹配，防止跨年份误引用。若不匹配报 `logo-year-mismatch`。
 3. **反向孤儿资源检测**：
-   物理磁盘 `public/assets/` 下的所有物理切片，必须至少被一个 Manifest 条目引用。若存在未引用的冗余文件报 `extra-asset`。
+   标准 Banner 目录、`logo/` 与 `extensions/` 下的所有物理切片，必须至少被一个 Manifest 条目引用。若存在未引用的冗余文件报 `extra-asset`。
 4. **Banner ID 与物理目录双向映射**：
    - 校验 `ref.id` 符合 `YYYY-MM` 的目录结构映射；
-   - 校验物理目录必须有 Manifest 配置，Manifest 配置必须有物理目录（非交互式 Banner）。若不匹配报 `missing-asset-directory` 或 `missing-manifest-config`。
+   - 所有 Banner（包括 `interactive`）都必须满足物理目录与 Manifest 配置的双向映射。若不匹配报 `missing-asset-directory` 或 `missing-manifest-config`。
+5. **结构化资产契约校验**：
+   - AssetRef 必须使用规范的项目相对路径，并满足声明类型与文件扩展名一致；
+   - 季节 Renderer 资产必须归属于自身 `ref.id` 目录，snow/petals 资产必须位于各自的 `extensions/` 命名空间；
+   - 同一路径不得声明为多种资源类型；
+   - GLB 的 JSON chunk 不得引用外部 buffer 或 image URI，防止运行时绕过统一资产管线。
 
 ### 3. 自底向上空目录清理
 - 扫描 `public/assets/` 目录树，自动排除 `.DS_Store` 干扰；

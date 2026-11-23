@@ -27,28 +27,37 @@ export function composeBannerDirName(
  * 根据 Banner 配置项推导对应的分类标签（如 split-layer, video, img）
  */
 export function inferBannerTags(config: BannerConfig): BannerTag[] {
-  if (config.type === "simple-image") {
-    return ["img"];
-  }
+  switch (config.type) {
+    case "simple-image":
+      return ["img"];
+    case "official_2021": {
+      const layers = config.layers ?? [];
+      if (layers.length > 1) {
+        return ["split-layer"];
+      }
 
-  if (config.type === "official_2021") {
-    const layers = config.layers ?? [];
-    if (layers.length > 1) {
-      return ["split-layer"];
+      if (layers.length === 1) {
+        const resources = layers[0].resources ?? [];
+
+        const hasVideo = resources.some(
+          (res: { src?: string }) =>
+            res.src?.endsWith(".webm") || res.src?.endsWith(".mp4"),
+        );
+        return hasVideo ? ["video"] : ["img"];
+      }
+      return ["img"];
     }
-
-    if (layers.length === 1) {
-      const resources = layers[0].resources ?? [];
-
-      const hasVideo = resources.some(
-        (res: { src?: string }) =>
-          res.src?.endsWith(".webm") || res.src?.endsWith(".mp4"),
+    case "spring_2022":
+    case "summer_2022":
+    case "autumn_2022":
+      return ["interactive"];
+    default: {
+      const exhaustive: never = config;
+      throw new Error(
+        `Unsupported banner config: ${(exhaustive as { type?: string }).type ?? "unknown"}`,
       );
-      return hasVideo ? ["video"] : ["img"];
     }
   }
-
-  return ["img"];
 }
 
 /**

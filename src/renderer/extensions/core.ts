@@ -8,61 +8,6 @@ export interface BannerExtensionContext {
   readonly signal: AbortSignal;
 }
 
-/**
- * 辅助函数：查询并返回 Banner 默认 UI 元素
- * 重扩展可以使用此函数来隐藏/恢复 UI。
- */
-export function queryBannerUiElements(bannerEl: HTMLElement) {
-  return {
-    innerEl: bannerEl.querySelector<HTMLElement>(".animated-banner"),
-    logoEl: bannerEl.querySelector<HTMLElement>("#logo"),
-  };
-}
-
-/**
- * Logo 控制器接口，用于统一管理 Banner 中 Logo 的显示和隐藏逻辑
- */
-export interface BannerLogoController {
-  init(): void;
-  hide(): void;
-  show(): void;
-  reset(): void;
-}
-
-/**
- * 创建一个 BannerLogoController 实例
- * @param bannerEl Banner 的 HTML 根元素
- */
-export function createLogoController(
-  bannerEl: HTMLElement,
-): BannerLogoController {
-  const { logoEl } = queryBannerUiElements(bannerEl);
-  return {
-    init() {
-      if (logoEl) {
-        logoEl.style.setProperty("z-index", "3");
-      }
-    },
-    hide() {
-      if (logoEl) {
-        logoEl.style.setProperty("display", "none");
-      }
-    },
-    show() {
-      if (logoEl) {
-        logoEl.style.setProperty("display", "inline-block");
-        logoEl.style.setProperty("z-index", "3");
-      }
-    },
-    reset() {
-      if (logoEl) {
-        logoEl.style.setProperty("display", "inline-block");
-        logoEl.style.removeProperty("z-index");
-      }
-    },
-  };
-}
-
 export interface BannerExtension {
   prepare(context: BannerExtensionContext): Promise<boolean>;
   mount(context: BannerExtensionContext): Promise<void> | void;
@@ -79,152 +24,146 @@ export const bannerExtensionRegistry: Record<
 > = {
   snow: () => import("./snow"),
   petals: () => import("./petals"),
-  spring: () => import("./spring/index"),
-  summer: () => import("./summer"),
-  autumn: () => import("./autumn"),
 };
 
+/** OfficialRenderer 的非阻断叠加扩展宿主。 */
 export class ExtensionHost {
-  private static readonly PREPARE_TIMEOUT_MS = 30_000;
-
   private readonly enabledKeys: BannerExtensionKey[];
-  private readonly instances: BannerExtension[] = [];
+  private readonly controller = new AbortController();
+  private readonly sourceSignal: AbortSignal;
+  private readonly context: BannerExtensionContext;
+  private readonly preparing = new Set<BannerExtension>();
+  private readonly ready = new Set<BannerExtension>();
+  private readonly mounted = new Set<BannerExtension>();
+  private readonly disposedInstances = new Set<BannerExtension>();
   private disposed = false;
 
-  constructor(private readonly context: BannerExtensionContext) {
+  private constructor(sourceContext: BannerExtensionContext) {
+    this.sourceSignal = sourceContext.signal;
     this.enabledKeys = Object.keys(
-      context.config.extensions ?? {},
+      sourceContext.config.extensions ?? {},
     ) as BannerExtensionKey[];
+    this.context = {
+      ...sourceContext,
+      signal: this.controller.signal,
+    };
+
+    if (sourceContext.signal.aborted) {
+      this.controller.abort(sourceContext.signal.reason);
+      this.disposed = true;
+    } else {
+      sourceContext.signal.addEventListener("abort", this.handleSourceAbort, {
+        once: true,
+      });
+    }
   }
 
   public static fromConfig(
     context: BannerExtensionContext,
   ): ExtensionHost | null {
     const extensions = context.config.extensions;
-    if (!extensions || Object.keys(extensions).length === 0) {
-      console.log("[ExtensionHost] No extensions configured");
-      return null;
-    }
-    console.log(
-      "[ExtensionHost] Creating host for extensions:",
-      Object.keys(extensions),
-    );
+    if (!extensions || Object.keys(extensions).length === 0) return null;
     return new ExtensionHost(context);
   }
 
-  /** @deprecated 推荐使用 fromConfig */
-  public static fromBannerData(
-    context: BannerExtensionContext,
-  ): ExtensionHost | null {
-    return ExtensionHost.fromConfig(context);
-  }
-
   public async prepare(): Promise<void> {
-    console.log("[ExtensionHost] Preparing extensions:", this.enabledKeys);
     for (const key of this.enabledKeys) {
       if (this.disposed) return;
-
       const loadExtension = bannerExtensionRegistry[key];
-      if (!loadExtension) {
-        console.warn(`[ExtensionHost] No loader found for extension: ${key}`);
-        continue;
-      }
 
       try {
-        console.log(`[ExtensionHost] Loading extension: ${key}`);
-        const mod = await loadExtension();
+        const module = await loadExtension();
         if (this.disposed) return;
 
-        const instance = new mod.default();
-        console.log(
-          `[ExtensionHost] Loaded extension: ${key}, calling prepare...`,
-        );
+        // 构造完成即归 Host 所有，覆盖 prepare 期间的 Abort 与异常。
+        const instance = new module.default();
+        this.preparing.add(instance);
 
-        const ready = await this.prepareWithTimeout(
-          instance,
-          key,
-          ExtensionHost.PREPARE_TIMEOUT_MS,
-        );
-
-        if (this.disposed) {
-          instance.dispose();
-          return;
+        let prepared = false;
+        try {
+          prepared = await instance.prepare(this.context);
+        } catch (error) {
+          if (!this.controller.signal.aborted) {
+            console.error(`[ExtensionHost] prepare failed: ${key}`, error);
+          }
         }
 
-        if (ready) {
-          console.log(`[ExtensionHost] Extension ${key} prepared successfully`);
-          this.instances.push(instance);
-        } else {
-          console.log(
-            `[ExtensionHost] Extension ${key} returned false from prepare`,
-          );
-          instance.dispose();
+        if (!prepared || this.disposed || this.controller.signal.aborted) {
+          this.disposeInstance(instance);
+          if (this.disposed) return;
+          continue;
         }
+
+        this.preparing.delete(instance);
+        this.ready.add(instance);
       } catch (error) {
-        console.error(`[ExtensionHost] prepare failed: ${key}`, error);
+        if (!this.controller.signal.aborted) {
+          console.error(`[ExtensionHost] import failed: ${key}`, error);
+        }
       }
     }
-    console.log(
-      "[ExtensionHost] Prepare complete. Ready extensions:",
-      this.instances.length,
-    );
-  }
-
-  private async prepareWithTimeout(
-    instance: BannerExtension,
-    key: BannerExtensionKey,
-    timeoutMs: number,
-  ): Promise<boolean> {
-    console.log(
-      `[ExtensionHost] prepareWithTimeout: ${key}, timeout=${timeoutMs}ms`,
-    );
-    const result = await Promise.race([
-      instance.prepare(this.context),
-      new Promise<"timeout">((resolve) =>
-        setTimeout(() => resolve("timeout"), timeoutMs),
-      ),
-    ]);
-
-    if (result === "timeout") {
-      console.warn(
-        `[ExtensionHost] prepare timed out after ${timeoutMs}ms: ${key}`,
-      );
-      return false;
-    }
-    console.log(`[ExtensionHost] prepare result for ${key}:`, result);
-    return result;
   }
 
   public async mount(): Promise<void> {
     if (this.disposed) return;
 
-    console.log("[ExtensionHost] Mounting extensions:", this.instances.length);
-    for (const instance of this.instances) {
+    for (const instance of Array.from(this.ready)) {
       if (this.disposed) return;
-
       try {
-        console.log("[ExtensionHost] Mounting extension...");
         await instance.mount(this.context);
-        console.log("[ExtensionHost] Extension mounted successfully");
+        if (this.disposed || this.controller.signal.aborted) {
+          this.disposeInstance(instance);
+          return;
+        }
+        this.ready.delete(instance);
+        this.mounted.add(instance);
       } catch (error) {
-        console.error("[ExtensionHost] mount failed", error);
+        if (!this.controller.signal.aborted) {
+          console.error("[ExtensionHost] mount failed", error);
+        }
+        this.disposeInstance(instance);
       }
     }
-    console.log("[ExtensionHost] All extensions mounted");
   }
 
   public dispose(): void {
+    if (this.disposed) return;
     this.disposed = true;
-
-    console.log("[ExtensionHost] Disposing extensions:", this.instances.length);
-    for (const instance of this.instances) {
-      try {
-        instance.dispose();
-      } catch (error) {
-        console.error("[ExtensionHost] dispose failed", error);
-      }
+    this.sourceSignal.removeEventListener("abort", this.handleSourceAbort);
+    if (!this.controller.signal.aborted) {
+      this.controller.abort(
+        new DOMException("Extension host disposed", "AbortError"),
+      );
     }
-    this.instances.length = 0;
-    console.log("[ExtensionHost] All extensions disposed");
+
+    const instances = new Set([
+      ...this.preparing,
+      ...this.ready,
+      ...this.mounted,
+    ]);
+    for (const instance of instances) this.disposeInstance(instance);
+  }
+
+  private readonly handleSourceAbort = (): void => {
+    if (!this.controller.signal.aborted) {
+      this.controller.abort(
+        this.sourceSignal.reason ??
+          new DOMException("Extension host aborted", "AbortError"),
+      );
+    }
+    this.dispose();
+  };
+
+  private disposeInstance(instance: BannerExtension): void {
+    this.preparing.delete(instance);
+    this.ready.delete(instance);
+    this.mounted.delete(instance);
+    if (this.disposedInstances.has(instance)) return;
+    this.disposedInstances.add(instance);
+    try {
+      instance.dispose();
+    } catch (error) {
+      console.error("[ExtensionHost] dispose failed", error);
+    }
   }
 }
