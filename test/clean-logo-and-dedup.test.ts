@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseReviewMarkdown } from "../scripts/clean-logo/apply";
+import { parseDecisions } from "../scripts/clean-logo/review";
 import {
   evaluateBBoxCentering,
   loadLogoRules,
@@ -32,56 +32,36 @@ describe("纯内存判重与已知资产索引 loadKnownAssetIndex", () => {
   });
 });
 
-describe("Logo 审查与解析器 parseReviewMarkdown (三态解析)", () => {
-  it("能精确解析 0 / 1 / 2 状态与年份归属", () => {
-    const mockMarkdown = `
-# 白色普通 Logo 变种审查与清洗报告
-
-## 2026年
-
-| 状态 | 预览 | 代表 Banner 预览链接 | 尺寸 (有效 BBox / 居中状态) | 与基准图相似度 |
-| :---: | :---: | :---: | :---: | :---: |
-| 0<!-- 0daf3e6e5588590acf175cb4df1b0dbfeb31dd0d.png --> | ![0daf3e6e...](...) | [\`banner1\`](...) | 220x105 | 100% |
-| 2<!-- 1a17811adfffd83308d385028113228bf61e62c8.png --> | ![1a17811a...](...) | [\`banner2\`](...) | 220x105 | 89.0% |
-| 1<!-- 33522952cf05f63982883be7d3f79a7bca2fef6e.png --> | ![33522952...](...) | [\`banner3\`](...) | 220x105 | 81.0% |
-
-## 2024年
-
-| 状态 | 预览 | 代表 Banner 预览链接 | 尺寸 (有效 BBox / 居中状态) | 与基准图相似度 |
-| :---: | :---: | :---: | :---: | :---: |
-| 2 | ![2b98ddd3f0e8dac45ddb95a77c3b18f751d3d8e2.png](...) | [\`banner4\`](...) | 220x105 | 95.0% |
-`;
-
-    const {
-      standardsByYear,
-      preserveByYear,
-      variantsByYear,
-      totalMarkedCount,
-    } = parseReviewMarkdown(mockMarkdown);
-
-    expect(totalMarkedCount).toBe(4);
-    // 2026年 0 是标准 Logo
-    expect(standardsByYear.get("2026")).toEqual([
-      "0daf3e6e5588590acf175cb4df1b0dbfeb31dd0d.png",
-    ]);
-    // 2026年 2 是变种
+describe("Logo 审查结构化决策", () => {
+  const fileName = `${"a".repeat(40)}.png`;
+  it("接收明确选择的标记，不自动生成待替换项", () => {
+    expect(parseDecisions([])).toEqual([]);
     expect(
-      variantsByYear
-        .get("2026")
-        ?.has("1a17811adfffd83308d385028113228bf61e62c8.png"),
-    ).toBe(true);
-    // 2026年 1 是保护项
-    expect(
-      preserveByYear
-        .get("2026")
-        ?.has("33522952cf05f63982883be7d3f79a7bca2fef6e.png"),
-    ).toBe(true);
-    // 2024年 无注释但行内包含图片路径，容错提取 2 为变种
-    expect(
-      variantsByYear
-        .get("2024")
-        ?.has("2b98ddd3f0e8dac45ddb95a77c3b18f751d3d8e2.png"),
-    ).toBe(true);
+      parseDecisions([{ year: "2026", fileName, action: "preserve" }]),
+    ).toEqual([{ year: "2026", fileName, action: "preserve" }]);
+  });
+  it("拒绝路径穿越、重复操作与每年多个标杆", () => {
+    expect(() =>
+      parseDecisions([
+        { year: "2026", fileName: "../logo.png", action: "replace" },
+      ]),
+    ).toThrow();
+    const decision = { year: "2026", fileName, action: "standard" };
+    expect(() => parseDecisions([decision, decision])).toThrow("多个标记");
+    expect(() =>
+      parseDecisions([
+        decision,
+        { ...decision, fileName: `${"b".repeat(40)}.png` },
+      ]),
+    ).toThrow("只能选择一个标杆");
+  });
+  it("拒绝跨年份对同一图片提交冲突决定", () => {
+    expect(() =>
+      parseDecisions([
+        { year: "2025", fileName, action: "preserve" },
+        { year: "2026", fileName, action: "replace" },
+      ]),
+    ).toThrow("不同年份");
   });
 });
 

@@ -34,7 +34,7 @@ export function buildGrabConfig(overrides?: Partial<GrabConfig>): GrabConfig {
       overrides?.extensionsDir ?? path.resolve(cacheDir, "extensions"),
     logoRulesFilePath:
       overrides?.logoRulesFilePath ??
-      path.resolve(root, "scripts/grab/data/logo-rules.json"),
+      path.resolve(root, "scripts/data/logo-rules.json"),
     fetchTimeoutMs:
       overrides?.fetchTimeoutMs ?? DEFAULT_CONFIG_VALUES.FETCH_TIMEOUT_MS,
     downloadTimeoutMs:

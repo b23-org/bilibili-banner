@@ -56,20 +56,30 @@ export function collectManifestLogoBanners(
  * 读取 Logo 规则知识库
  */
 export function loadLogoRules(rulesPath: string): LogoRules {
-  if (fs.existsSync(rulesPath)) {
-    try {
-      const content = fs.readFileSync(rulesPath, "utf8");
-      const parsed = JSON.parse(content) as Partial<LogoRules>;
-      return {
-        standards: parsed.standards ?? {},
-        preserve: parsed.preserve ?? [],
-        variants: parsed.variants ?? [],
-      };
-    } catch {
-      return { standards: {}, preserve: [], variants: [] };
-    }
+  if (!fs.existsSync(rulesPath)) {
+    return { standards: {}, preserve: [], variants: [] };
   }
-  return { standards: {}, preserve: [], variants: [] };
+  const parsed = JSON.parse(fs.readFileSync(rulesPath, "utf8")) as LogoRules;
+  if (
+    !parsed ||
+    typeof parsed.standards !== "object" ||
+    !parsed.standards ||
+    Array.isArray(parsed.standards) ||
+    !Array.isArray(parsed.preserve) ||
+    !Array.isArray(parsed.variants) ||
+    !Object.entries(parsed.standards).every(
+      ([year, src]) =>
+        /^\d{4}$/.test(year) &&
+        typeof src === "string" &&
+        new RegExp(`^logo/${year}/[a-f0-9]{40}\\.png$`).test(src),
+    ) ||
+    ![...parsed.preserve, ...parsed.variants].every(
+      (name) => typeof name === "string" && /^[a-f0-9]{40}\.png$/.test(name),
+    )
+  ) {
+    throw new Error("Logo 规则格式无效，请检查 scripts/data/logo-rules.json。");
+  }
+  return parsed;
 }
 
 /**
@@ -151,24 +161,18 @@ export function clusterWithCompleteLinkage(
 }
 
 /**
- * 执行阶段一：扫描探测与报告生成
+ * 扫描候选；展示与执行由调用方负责
  */
-export async function executeScanPhase(
+export function scanLogos(
   options: CleanLogoOptions,
   projectRoot = process.cwd(),
-): Promise<void> {
-  const t0 = performance.now();
+): YearScanResult[] {
   const baseLogoDir = path.resolve(projectRoot, "public/assets/logo");
-  const cacheDir = path.resolve(projectRoot, ".cache");
   const manifestDir = path.resolve(projectRoot, "src/manifest");
-  const rulesPath = path.resolve(
-    projectRoot,
-    "scripts/grab/data/logo-rules.json",
-  );
+  const rulesPath = path.resolve(projectRoot, "scripts/data/logo-rules.json");
 
   if (!fs.existsSync(baseLogoDir)) {
-    console.error("未找到 public/assets/logo 目录");
-    process.exit(1);
+    throw new Error("未找到 public/assets/logo 目录，请先准备本地 Logo 素材。");
   }
 
   const logoRules = loadLogoRules(rulesPath);
@@ -180,7 +184,10 @@ export async function executeScanPhase(
     .readdirSync(baseLogoDir)
     .filter((y) => {
       try {
-        return fs.statSync(path.join(baseLogoDir, y)).isDirectory();
+        return (
+          /^\d{4}$/.test(y) &&
+          fs.statSync(path.join(baseLogoDir, y)).isDirectory()
+        );
       } catch {
         return false;
       }
@@ -190,11 +197,9 @@ export async function executeScanPhase(
   let yearsToProcess: string[];
   if (options.targetYear) {
     if (!availableYears.includes(options.targetYear)) {
-      console.error(
-        `[错误] 未找到指定年份 "${options.targetYear}" 对应的资源目录。`,
+      throw new Error(
+        `未找到 ${options.targetYear} 年资源，可用年份：${availableYears.join(", ")}`,
       );
-      console.error(`当前可用年份: ${availableYears.join(", ")}`);
-      process.exit(1);
     }
     yearsToProcess = [options.targetYear];
     console.log(`[单年模式] 正在扫描 ${options.targetYear} 年的 Logo...`);
@@ -232,14 +237,15 @@ export async function executeScanPhase(
 
     const fileNames = fs
       .readdirSync(yearDir)
-      .filter((f) => f.endsWith(".png"))
+      .filter((f) => /^[a-f0-9]{40}\.png$/.test(f))
       .sort();
 
     const whiteItems: CandidateLogoItem[] = [];
+    const knownItems: CandidateLogoItem[] = [];
 
     for (const fileName of fileNames) {
-      // 排除已归档的变种和免检白名单
-      if (preserveSet.has(fileName) || variantsSet.has(fileName)) {
+      // 已知变种仍需审查；只有免检项跳过。
+      if (preserveSet.has(fileName)) {
         continue;
       }
 
@@ -248,7 +254,8 @@ export async function executeScanPhase(
         const buf = fs.readFileSync(filePath);
         const analysis = analyzeLogoImage(buf);
 
-        if (analysis.isWhiteOrGrayscale) {
+        const knownVariant = variantsSet.has(fileName);
+        if (analysis.isWhiteOrGrayscale || knownVariant) {
           const centerStatus = evaluateBBoxCentering(
             analysis.width,
             analysis.height,
@@ -258,18 +265,21 @@ export async function executeScanPhase(
             ? `${analysis.bbox.width}x${analysis.bbox.height} (x:${analysis.bbox.minX}, y:${analysis.bbox.minY})`
             : "N/A";
 
-          whiteItems.push({
+          const item: CandidateLogoItem = {
             year,
             fileName,
             relativePublicPath: `public/assets/logo/${year}/${fileName}`,
             absolutePath: filePath,
             representativeBannerId: manifestBannerMap.get(fileName) ?? null,
             analysis,
-            similarityToStandard: 0,
+            similarityToStandard: null,
+            knownVariant,
             isCentered: centerStatus.isCentered,
             centerTag: centerStatus.centerTag,
             bboxStr,
-          });
+          };
+          if (analysis.isWhiteOrGrayscale) whiteItems.push(item);
+          if (knownVariant) knownItems.push(item);
         }
       } catch (err: unknown) {
         console.warn(
@@ -281,31 +291,51 @@ export async function executeScanPhase(
     if (hasStandard && standardAnalysis) {
       // ── 模式 A：已有标杆基准模式 ──
       const candidates: CandidateLogoItem[] = [];
-      for (const item of whiteItems) {
+      const comparisonItems = [...new Set([...knownItems, ...whiteItems])];
+      for (const item of comparisonItems) {
         if (item.fileName === standardFileName) {
           continue;
         }
         const sim = calculateLogoSimilarity(item.analysis, standardAnalysis);
-        if (sim >= 0.8) {
+        if (item.knownVariant || sim >= 0.8) {
           item.similarityToStandard = Number((sim * 100).toFixed(1));
           candidates.push(item);
         }
       }
       candidates.sort(
-        (a, b) => b.similarityToStandard - a.similarityToStandard,
+        (a, b) =>
+          Number(b.knownVariant) - Number(a.knownVariant) ||
+          (b.similarityToStandard ?? 0) - (a.similarityToStandard ?? 0),
       );
 
       scanResults.push({
         year,
         standardSrc: standardLogoSrc,
         standardFileName,
+        standardDetails: {
+          width: standardAnalysis.width,
+          height: standardAnalysis.height,
+          bbox: standardAnalysis.bbox
+            ? `${standardAnalysis.bbox.width}x${standardAnalysis.bbox.height} (x:${standardAnalysis.bbox.minX}, y:${standardAnalysis.bbox.minY})`
+            : "N/A",
+          center: evaluateBBoxCentering(
+            standardAnalysis.width,
+            standardAnalysis.height,
+            standardAnalysis.bbox,
+          )
+            .centerTag.replace(/[*🎯]/gu, "")
+            .trim(),
+        },
         totalLogos: fileNames.length,
         whiteLogos: whiteItems.length,
         candidates,
       });
     } else {
       // ── 模式 B：新年份/无标杆冷启动聚类模式 ──
-      const clusters = clusterWithCompleteLinkage(whiteItems, 0.8);
+      const clusters = clusterWithCompleteLinkage(
+        whiteItems.filter((item) => !item.knownVariant),
+        0.8,
+      );
       // 仅保留成员数 >= 2 的相似组（单个独立 Logo 不存在重复变种，不予成组）
       const duplicateClusters = clusters.filter((c) => c.length > 1);
 
@@ -349,168 +379,11 @@ export async function executeScanPhase(
         standardFileName: null,
         totalLogos: fileNames.length,
         whiteLogos: whiteItems.length,
-        candidates: clusterMemberFiles,
+        candidates: [...knownItems, ...clusterMemberFiles],
         clusterGroups,
       });
     }
   }
 
-  // 组装 Markdown 报告
-  let md = "# 白色普通 Logo 变种审查与清洗报告\n\n";
-  md +=
-    "> 本文档由 `pnpm clean-logo` 自动生成，置于 `.cache/logo-review.md`，用于视觉对比核验。\n>\n";
-  md +=
-    "> **标记状态说明（表格第一列，仅填写数字 0 / 1 / 2，已内置隐藏文件名注释）：**\n";
-  md +=
-    "> - **`0`：标准 Logo**（设定/推举为该年份官方基准标杆，写入 `standards[year]`）；\n";
-  md +=
-    "> - **`1`：忽略/保护列表**（免检白名单，作为独立定制 Logo 永久保留，写入 `preserve`）；\n";
-  md +=
-    "> - **`2`：待替换变种**（等效变种噪声，Manifest 改写重定向至标准 Logo，切片归档至 `.cache/variants-logo/`，写入 `variants`）。\n>\n";
-  md +=
-    "> 审阅完成后，在编辑器中核对或按需修改第一列的状态数字，然后运行 `pnpm clean-logo --apply` 即可批量自动执行。\n\n";
-
-  md += "## 目录与汇总\n\n";
-  md += "| 年份 | 总 Logo 数 | 白色 Logo 数 | 待核验变种/分组数 |\n";
-  md += "| :--- | :--- | :--- | :--- |\n";
-
-  let totalPendingFiles = 0;
-  for (const s of scanResults) {
-    if (s.standardFileName) {
-      totalPendingFiles += s.candidates.length;
-      md += `| [${s.year}](#${s.year}年) | ${s.totalLogos} | ${s.whiteLogos} | ${s.candidates.length} 个候选变种 |\n`;
-    } else {
-      const groupCount = s.clusterGroups?.length ?? 0;
-      totalPendingFiles += s.candidates.length;
-      md += `| [${s.year}](#${s.year}年) | ${s.totalLogos} | ${s.whiteLogos} | ${groupCount} 个相似聚类组 |\n`;
-    }
-  }
-  md += "\n---\n\n";
-
-  for (const s of scanResults) {
-    if (
-      s.candidates.length === 0 &&
-      (!s.clusterGroups || s.clusterGroups.length === 0) &&
-      !options.targetYear
-    ) {
-      continue;
-    }
-
-    md += `## ${s.year}年\n\n`;
-
-    if (s.standardSrc && s.standardFileName) {
-      // ── 模式 A 展示：已有官方标杆 ──
-      const stdRelPublic = `public/assets/${s.standardSrc}`;
-      const stdAbsPath = path.resolve(projectRoot, stdRelPublic);
-
-      if (fs.existsSync(stdAbsPath)) {
-        try {
-          const buf = fs.readFileSync(stdAbsPath);
-          const analysis = analyzeLogoImage(buf);
-          const bbox = analysis.bbox
-            ? `${analysis.bbox.width}x${analysis.bbox.height} (x:${analysis.bbox.minX}, y:${analysis.bbox.minY})`
-            : "N/A";
-          const centerStatus = evaluateBBoxCentering(
-            analysis.width,
-            analysis.height,
-            analysis.bbox,
-          );
-          const bannerId = manifestBannerMap.get(s.standardFileName) ?? null;
-
-          const statusCol = `0<!-- ${s.standardFileName} -->`;
-          const imgMd = `![${s.standardFileName}](../${stdRelPublic})`;
-          const bannerLinkMd = bannerId
-            ? `[\`${bannerId}\`](http://localhost:5173/?id=${bannerId})`
-            : "`-`";
-          const bboxCol = centerStatus.centerTag
-            ? `${analysis.width}x${analysis.height}<br/>\`${bbox}\`<br/>${centerStatus.centerTag}`
-            : `${analysis.width}x${analysis.height}<br/>\`${bbox}\``;
-
-          md += `### ${s.year} 年 - 当前基准图\n\n`;
-          md +=
-            "| 状态 | 预览 | 代表 Banner 预览链接 | 尺寸 (有效 BBox / 居中状态) | 标杆状态 |\n";
-          md += "| :---: | :---: | :---: | :---: | :---: |\n";
-          md += `| ${statusCol} | ${imgMd} | ${bannerLinkMd} | ${bboxCol} | 🎯 **官方基准 (100%)** |\n\n`;
-        } catch {
-          // 忽略
-        }
-      }
-
-      if (s.candidates.length === 0) {
-        md += "当前年份未发现疑似变种 Logo 切片。\n\n---\n\n";
-        continue;
-      }
-
-      md += `### ${s.year} 年 - 候选变种列表 (${s.candidates.length} 个文件)\n\n`;
-      md +=
-        "| 状态 | 预览 | 代表 Banner 预览链接 | 尺寸 (有效 BBox / 居中状态) | 与基准图相似度 |\n";
-      md += "| :---: | :---: | :---: | :---: | :---: |\n";
-
-      for (const m of s.candidates) {
-        // >= 85% 默认推荐替换为标杆 (2)；80%~84% 默认建议保留 (1)
-        const defaultStatus = m.similarityToStandard >= 85 ? "2" : "1";
-        const statusCol = `${defaultStatus}<!-- ${m.fileName} -->`;
-        const imgMd = `![${m.fileName}](../${m.relativePublicPath})`;
-        const bannerLinkMd = m.representativeBannerId
-          ? `[\`${m.representativeBannerId}\`](http://localhost:5173/?id=${m.representativeBannerId})`
-          : "`-`";
-        const bboxCol = m.centerTag
-          ? `${m.analysis.width}x${m.analysis.height}<br/>\`${m.bboxStr}\`<br/>${m.centerTag}`
-          : `${m.analysis.width}x${m.analysis.height}<br/>\`${m.bboxStr}\``;
-
-        md += `| ${statusCol} | ${imgMd} | ${bannerLinkMd} | ${bboxCol} | ${m.similarityToStandard}% |\n`;
-      }
-      md += "\n---\n\n";
-    } else {
-      // ── 模式 B 展示：无标杆年份聚类展示 ──
-      const groups = s.clusterGroups ?? [];
-
-      for (const g of groups) {
-        md += `### ${s.year} 年 - 候选相似组 #${g.groupId} (${g.members.length} 个文件)\n\n`;
-        md +=
-          "| 状态 | 预览 | 代表 Banner 预览链接 | 尺寸 (有效 BBox / 居中状态) | 组内相似度 |\n";
-        md += "| :---: | :---: | :---: | :---: | :---: |\n";
-
-        for (let i = 0; i < g.members.length; i++) {
-          const m = g.members[i]!;
-          // 无既有标杆年份默认保留 (1)，若人工审阅确认有标杆可手动改为 0 / 2
-          const defaultStatus = "1";
-
-          const statusCol = `${defaultStatus}<!-- ${m.fileName} -->`;
-          const imgMd = `![${m.fileName}](../${m.relativePublicPath})`;
-          const bannerLinkMd = m.representativeBannerId
-            ? `[\`${m.representativeBannerId}\`](http://localhost:5173/?id=${m.representativeBannerId})`
-            : "`-`";
-          const bboxCol = m.centerTag
-            ? `${m.analysis.width}x${m.analysis.height}<br/>\`${m.bboxStr}\`<br/>${m.centerTag}`
-            : `${m.analysis.width}x${m.analysis.height}<br/>\`${m.bboxStr}\``;
-
-          const simText =
-            i === 0 ? "组内基准 (100%)" : `${m.similarityToStandard}%`;
-          md += `| ${statusCol} | ${imgMd} | ${bannerLinkMd} | ${bboxCol} | ${simText} |\n`;
-        }
-        md += "\n";
-      }
-      md += "---\n\n";
-    }
-  }
-
-  if (!fs.existsSync(cacheDir)) {
-    fs.mkdirSync(cacheDir, { recursive: true });
-  }
-
-  const reviewMdPath = path.join(cacheDir, "logo-review.md");
-  fs.writeFileSync(reviewMdPath, md, "utf8");
-
-  const duration = (performance.now() - t0).toFixed(0);
-  console.log(`\n========================================`);
-  console.log(
-    `🔍 扫描完成 (耗时 ${duration}ms)！审查切片总计: ${totalPendingFiles} 个。`,
-  );
-  console.log(`📄 审查报告已输出至: .cache/logo-review.md`);
-  console.log(
-    `👉 请在编辑器中审阅图片，核对第一列状态数字 (0:标准 / 1:忽略保护 / 2:待替换)；`,
-  );
-  console.log(`   确认无误后运行: pnpm clean-logo --apply`);
-  console.log(`========================================\n`);
+  return scanResults;
 }

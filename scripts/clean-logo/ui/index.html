@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Logo 审查 · Bilibili Banner</title>
+    <link rel="stylesheet" href="/style.css" />
+    <script type="module" src="/app.js"></script>
+  </head>
+  <body>
+    <header class="topbar">
+      <div><p class="eyebrow">BILIBILI BANNER / 素材维护</p><h1>Logo 审查</h1></div>
+      <label class="background-control">预览背景 <select id="background"><option value="dark">深色</option><option value="checker">棋盘格</option></select></label>
+    </header>
+    <div class="workspace">
+      <aside><h2>年份</h2><nav id="years" aria-label="按年份浏览"></nav><p class="aside-note">每年一个标杆。<br />标记后统一执行，旧图保留归档。</p></aside>
+      <main id="main">
+        <div id="notice" role="status" aria-live="polite">正在扫描本地 Logo…</div>
+        <div class="section-heading"><h2 id="year-title">候选 Logo</h2><span id="year-count"></span></div>
+        <section id="standard" aria-label="替换目标"></section>
+        <p id="hint" class="hint"></p>
+        <div id="candidates"></div>
+      </main>
+    </div>
+    <footer class="actionbar">
+      <div><strong id="selection-count">尚未标记</strong><p id="save-state" role="status" aria-live="polite">标记自动保存为本地草稿</p></div>
+      <div class="actions"><button id="clear" type="button" disabled>清空标记</button><button id="apply" class="primary" type="button" disabled>批量执行</button></div>
+    </footer>
+  </body>
+</html>

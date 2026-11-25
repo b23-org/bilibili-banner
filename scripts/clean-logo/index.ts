@@ -1,94 +1,61 @@
-import { executeApplyPhase } from "./apply";
-import { executeScanPhase } from "./scan";
+import { startReviewServer } from "./server";
 import type { CleanLogoOptions } from "./types";
 
-function printHelp(): void {
-  console.log(`
-Logo 变种视觉审查与清洗治理工具
-
-Usage:
-  pnpm clean-logo [options]
-
-Commands:
-  (默认)              扫描非标杆 Logo 并生成审查报告 (.cache/logo-review.md)
-  --scan              显式指定执行扫描阶段
-  --apply             读取 .cache/logo-review.md 中的勾选决策并执行批量治理
-
-Options:
-  -y, --year <YYYY>   指定仅扫描/处理特定年份（未指定时处理全量年份）
-  -h, --help          显示此帮助信息
-
-Workflow:
-  1. 运行 pnpm clean-logo [-y YYYY] 生成审查报告；
-  2. 在本地编辑器中打开 .cache/logo-review.md 查看标杆与变种对比大图，核对或修改状态数字 (0/1/2)；
-  3. 运行 pnpm clean-logo --apply 批量改写 Manifest、收录变种白名单并将切片安全归档至 .cache/variants-logo/。
-`);
-}
-
-function parseCliArgs(argv: string[]): CleanLogoOptions | "help" {
-  const args = argv.slice(2);
-  let action: "scan" | "apply" = "scan";
-  let targetYear: string | undefined;
-
-  let i = 0;
-  while (i < args.length) {
+function parseCliArgs(args: string[]): CleanLogoOptions | "help" {
+  const options: CleanLogoOptions = {};
+  for (let i = 0; i < args.length; i++) {
     const arg = args[i]!;
-
-    if (arg === "-h" || arg === "--help") {
-      return "help";
+    if (arg === "--help" || arg === "-h") return "help";
+    if (arg === "--scan" || arg === "--apply") {
+      throw new Error(
+        "Markdown 工作流已退役。请运行 pnpm clean-logo，在浏览器中标记并点击“批量执行”。",
+      );
     }
-
-    if (arg === "--apply") {
-      action = "apply";
-      i++;
-      continue;
-    }
-
-    if (arg === "--scan") {
-      action = "scan";
-      i++;
-      continue;
-    }
-
-    if (arg === "-y" || arg === "--year") {
-      const nextArg = args[i + 1];
-      if (nextArg && !nextArg.startsWith("-")) {
-        targetYear = nextArg;
-        i += 2;
-        continue;
+    const [flag, inline] = arg.split("=");
+    if (!["--year", "-y", "--port"].includes(flag!))
+      throw new Error(`未知参数：${arg}`);
+    const value = inline ?? args[++i];
+    if (flag === "--port") {
+      if (
+        !value ||
+        !/^\d+$/.test(value) ||
+        Number(value) < 1 ||
+        Number(value) > 65535
+      ) {
+        throw new Error("--port 必须为 1–65535 的整数。");
       }
-    } else if (arg.startsWith("-y=")) {
-      targetYear = arg.slice(3);
-      i++;
-      continue;
-    } else if (arg.startsWith("--year=")) {
-      targetYear = arg.slice(7);
-      i++;
-      continue;
+      options.port = Number(value);
+    } else {
+      if (!value || !/^\d{4}$/.test(value))
+        throw new Error("--year 必须为四位年份。");
+      options.targetYear = value;
     }
-
-    i++;
   }
-
-  return { action, targetYear };
+  return options;
 }
 
 async function main(): Promise<void> {
-  const parsed = parseCliArgs(process.argv);
+  const options = parseCliArgs(process.argv.slice(2));
+  if (options === "help") {
+    console.log(`
+Logo 本地审查工具
 
-  if (parsed === "help") {
-    printHelp();
+用法：pnpm clean-logo [--year YYYY] [--port 4174]
+
+  -y, --year YYYY   只审查指定年份，默认扫描全部年份
+  --port PORT      本地服务端口，默认 4174
+  -h, --help       显示帮助
+
+打开终端给出的本地地址，对比并标记多个 Logo，然后点击“批量执行”。
+标记自动保存到 .cache/，执行成功后页面自动刷新。
+需要本地 public/assets/logo 素材；使用 Ctrl+C 停止服务。
+`);
     return;
   }
-
-  if (parsed.action === "apply") {
-    await executeApplyPhase();
-  } else {
-    await executeScanPhase(parsed);
-  }
+  await startReviewServer(options);
 }
 
-main().catch((err: unknown) => {
-  console.error("执行出错:", err);
-  process.exit(1);
+main().catch((error: unknown) => {
+  console.error(error instanceof Error ? error.message : String(error));
+  process.exitCode = 1;
 });

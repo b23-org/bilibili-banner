@@ -65,7 +65,7 @@ export interface GrabConfig {
   readonly cacheDir: string; // .cache
   readonly stagingDir: string; // .cache/staging
   readonly extensionsDir: string; // .cache/extensions
-  readonly logoRulesFilePath: string; // scripts/grab/data/logo-rules.json
+  readonly logoRulesFilePath: string; // scripts/data/logo-rules.json
   readonly fetchTimeoutMs: number;
   readonly downloadTimeoutMs: number;
   readonly downloadConcurrency: number;
