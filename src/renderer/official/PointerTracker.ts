@@ -52,9 +52,10 @@ export class PointerTracker {
     this.isPointerActiveInBanner = false;
   }
 
-  private handleMouseEnter(e: MouseEvent): void {
-    this.isPointerActiveInBanner = true;
-    this.pointerAnchorClientX = e.clientX;
+  private handleMouseEnter(): void {
+    // 官方以进入后的首个 mousemove 为位移起点，与雪花、花瓣保持一致。
+    this.isPointerActiveInBanner = false;
+    this.pointerAnchorClientX = 0;
     if (this.resetAnimationFrameId) {
       cancelAnimationFrame(this.resetAnimationFrameId);
       this.resetAnimationFrameId = 0;

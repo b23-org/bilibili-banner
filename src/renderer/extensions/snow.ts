@@ -10,7 +10,6 @@ interface SnowParticle {
   x: number;
   y: number;
   z: number;
-  size: number;
   speed: number;
 }
 
@@ -26,6 +25,7 @@ export class SnowParticleSystem {
 
   private windForce = 0;
   private currentDisplacement = 0;
+  private pointerAnchorClientX: number | null = null;
   private isHovering = false;
   private mouseClientX = 0;
   private lastFrameMouseX = 0;
@@ -91,20 +91,17 @@ export class SnowParticleSystem {
 
   private resizeCanvas(): void {
     if (!this.canvas || !this.ctx || !this.container) return;
-    const w = this.container.offsetWidth;
-    const h = this.container.offsetHeight;
-    this.canvas.width = w * this.dpr;
-    this.canvas.height = h * this.dpr;
-    this.canvas.style.width = `${w}px`;
-    this.canvas.style.height = `${h}px`;
-    this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    const rect = this.container.getBoundingClientRect();
+    // DPR 只影响初始粒子数，官方画布不按 DPR 放大。
+    this.canvas.width = rect.width;
+    this.canvas.height = rect.height;
   }
 
   private initParticles(): void {
     if (!this.canvas) return;
     const count = Math.floor(500 / this.dpr);
-    const w = this.canvas.width / this.dpr;
-    const h = this.canvas.height / this.dpr;
+    const w = this.canvas.width;
+    const h = this.canvas.height;
 
     this.particles = [];
     for (let i = 0; i < count; i++) {
@@ -113,7 +110,6 @@ export class SnowParticleSystem {
         x: Math.random() * w,
         y: Math.random() * h,
         z,
-        size: 1 / z,
         speed: 2 / z,
       });
     }
@@ -143,8 +139,8 @@ export class SnowParticleSystem {
   private renderFrame(now: number): void {
     if (!this.canvas || !this.ctx) return;
     const ctx = this.ctx;
-    const cw = this.canvas.width / this.dpr;
-    const ch = this.canvas.height / this.dpr;
+    const cw = this.canvas.width;
+    const ch = this.canvas.height;
 
     // 1. 风力计算
     if (this.isHovering) {
@@ -159,13 +155,13 @@ export class SnowParticleSystem {
     this.lastFrameTime = now;
 
     // 2. 清除画布
-    ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.globalAlpha = 1;
     ctx.clearRect(0, 0, cw, ch);
 
     // 3. 应用形变矩阵
     const hw = 0.5 * this.windForce;
-    ctx.setTransform(this.dpr, hw * this.dpr, hw * this.dpr, this.dpr, 0, 0);
+    ctx.setTransform(1, hw, hw, 1, 0, 0);
 
     // 4. 计算逆矩阵
     const det = 1 - hw * hw;
@@ -178,8 +174,8 @@ export class SnowParticleSystem {
       0,
     ];
 
-    // 5. 深度阈值
-    const depthThreshold = (this.currentDisplacement / 2 + 0.5) ** 4;
+    // 5. 数组索引阈值（与随机深度 z 无关）
+    const visibilityThreshold = (this.currentDisplacement / 2 + 0.5) ** 4;
 
     // 6. 绘制粒子
     const texture = this.textures[0];
@@ -189,9 +185,10 @@ export class SnowParticleSystem {
       const p = this.particles[i];
 
       // 淡出效果
-      if (i / this.particles.length > depthThreshold) {
+      if (i / this.particles.length > visibilityThreshold) {
         ctx.globalAlpha =
-          1 - clamp(5 * (i / this.particles.length - depthThreshold), 0, 1);
+          1 -
+          clamp(5 * (i / this.particles.length - visibilityThreshold), 0, 1);
       }
 
       // 物理更新
@@ -204,7 +201,7 @@ export class SnowParticleSystem {
         p.y = -25;
       }
 
-      // 逆矩阵映射
+      // 逆矩阵补偿绘制起点；Canvas 正向变换仍会使纹理形变。
       const sx = inv[0] * p.x + inv[1] * p.y + inv[2];
       const sy = inv[3] * p.x + inv[4] * p.y + inv[5];
       const renderSize = 25 * 1.18 ** -p.z;
@@ -215,19 +212,23 @@ export class SnowParticleSystem {
 
   private handleMouseMove(e: MouseEvent): void {
     this.mouseClientX = e.clientX;
-    if (!this.container) return;
-    const rect = this.container.getBoundingClientRect();
-    const x = (e.clientX - rect.left) / rect.width;
-    this.currentDisplacement = x * 2 - 1; // [-1, 1]
+    if (!this.container || this.container.clientWidth <= 0) return;
+    if (!this.isHovering) this.handleMouseEnter();
+    this.pointerAnchorClientX ??= e.clientX;
+    this.currentDisplacement =
+      (e.clientX - this.pointerAnchorClientX) / this.container.clientWidth;
   }
 
   private handleMouseEnter(): void {
     this.isHovering = true;
+    this.pointerAnchorClientX = null;
     cancelAnimationFrame(this.recoveryRafId);
   }
 
   private handleMouseLeave(): void {
     this.isHovering = false;
+    this.pointerAnchorClientX = null;
+    cancelAnimationFrame(this.recoveryRafId);
     const startTime = performance.now();
     const startDisplacement = this.currentDisplacement;
 
@@ -248,7 +249,6 @@ export class SnowParticleSystem {
 
   private handleResize(): void {
     this.resizeCanvas();
-    if (this.canvas) this.initParticles();
   }
 
   private handleBlur(): void {
@@ -257,6 +257,9 @@ export class SnowParticleSystem {
   }
 
   private handleFocus(): void {
+    // 官方 focus 先取消旧帧再恢复，避免重复调度。
+    cancelAnimationFrame(this.rafId);
+    this.started = false;
     this.startLoop();
   }
 

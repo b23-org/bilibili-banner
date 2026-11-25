@@ -279,18 +279,10 @@ void main() {
       sqrt(1.0 - y*y) * sin(phi)
     );
 
-    // 从 Y 轴旋转到 u_Angle 方向
+    // 保留官方未归一化的旋转轴；向下发射时退化为整个方向向量取反。
     vec3 up = vec3(0.0, 1.0, 0.0);
-    vec3 angleDir = normalize(u_Angle);
-    float dotVal = dot(angleDir, up);
-    if (dotVal < -0.999) {
-      dir.y = -dir.y;
-    } else if (dotVal < 0.999) {
-      vec3 rotAxis = normalize(cross(angleDir, up));
-      float rotAngle = acos(dotVal);
-      dir = rotateAroundAxis(dir, rotAxis, rotAngle);
-    }
-    o_Velocity = normalize(dir) * spd;
+    dir = rotateAroundAxis(dir, cross(u_Angle, up), acos(dot(u_Angle, up)));
+    o_Velocity = dir * spd;
 
     o_Life = i_Life;
     o_Age = 0.0;
@@ -304,6 +296,7 @@ void main() {
 
 // ── 渲染顶点着色器 (Billboard) ──
 const RENDER_VS = `#version 300 es
+precision mediump float;
 layout(location = 0) in vec3 i_Position;
 layout(location = 1) in vec3 i_Velocity;
 layout(location = 2) in float i_Life;
@@ -322,7 +315,7 @@ void main() {
   vec3 right = vec3(u_ViewMatrix[0].x, u_ViewMatrix[1].x, u_ViewMatrix[2].x);
   vec3 up = vec3(u_ViewMatrix[0].y, u_ViewMatrix[1].y, u_ViewMatrix[2].y);
 
-  vec3 pos = i_Position + right * i_Coord.x * u_Size.x + up * i_Coord.y * u_Size.y;
+  vec3 pos = i_Position + (right * i_Coord.x * u_Size.x + up * i_Coord.y * u_Size.y);
 
   v_Age = i_Age;
   v_Life = i_Life;
@@ -332,7 +325,7 @@ void main() {
 
 // ── 片段着色器 ──
 const RENDER_FS = `#version 300 es
-precision highp float;
+precision mediump float;
 in float v_Age;
 in float v_Life;
 in vec2 v_Uv;
@@ -349,9 +342,8 @@ void main() {
 
 // ── 空片段着色器 (TF pass) ──
 const DUMMY_FS = `#version 300 es
-precision highp float;
-out vec4 unused;
-void main() { unused = vec4(0.0); }`;
+precision mediump float;
+void main() { discard; }`;
 
 // ── 常量 ──
 const PARTICLE_STRIDE = 8;
@@ -386,7 +378,7 @@ class ParticleEmitter {
   private texture: WebGLTexture;
   private birthAccum = 0;
   private activeParticles = 0;
-  private seed = 0;
+  private readonly seed: number;
 
   private physicsUniforms: Record<string, WebGLUniformLocation | null>;
   private renderUniforms: Record<string, WebGLUniformLocation | null>;
@@ -410,14 +402,20 @@ class ParticleEmitter {
       const life =
         config.ageRange[0] +
         Math.random() * (config.ageRange[1] - config.ageRange[0]);
+      // 本帧仍绘制旧缓冲，未激活槽位必须保持在视锥外。
+      data[i * PARTICLE_STRIDE] = 10000000000;
+      data[i * PARTICLE_STRIDE + 1] = 10000000000;
+      data[i * PARTICLE_STRIDE + 2] = 10000000000;
       data[i * PARTICLE_STRIDE + 6] = life; // life (随机一次，持久化)
       data[i * PARTICLE_STRIDE + 7] = life + 1; // age (立即死亡，触发重生)
     }
 
+    // 等价于官方每个发射器编译期的 SEED；跨帧和重生保持不变。
+    this.seed = Math.floor(1000000 * Math.random());
+
     for (const buf of this.buffers) {
       gl.bindBuffer(gl.ARRAY_BUFFER, buf);
-      gl.bufferData(gl.ARRAY_BUFFER, data.byteLength, gl.DYNAMIC_COPY);
-      gl.bufferSubData(gl.ARRAY_BUFFER, 0, data);
+      gl.bufferData(gl.ARRAY_BUFFER, data, gl.STREAM_DRAW);
     }
 
     // 创建物理 VAO（双缓冲）
@@ -481,20 +479,7 @@ class ParticleEmitter {
 
   private createQuadBuffer(): WebGLBuffer {
     const gl = this.gl;
-    const quadVerts = new Float32Array([
-      -1,
-      -1,
-      1,
-      -1,
-      -1,
-      1, // triangle 1
-      -1,
-      1,
-      1,
-      -1,
-      1,
-      1, // triangle 2
-    ]);
+    const quadVerts = new Float32Array([-1, 1, -1, -1, 1, 1, 1, -1]);
     const buf = gl.createBuffer()!;
     gl.bindBuffer(gl.ARRAY_BUFFER, buf);
     gl.bufferData(gl.ARRAY_BUFFER, quadVerts, gl.STATIC_DRAW);
@@ -513,7 +498,14 @@ class ParticleEmitter {
     return tex;
   }
 
-  updatePhysics(): void {
+  update(viewMatrix: Float32Array, projectionMatrix: Float32Array): void {
+    this.updatePhysics();
+    if (this.activeParticles > 0) this.render(viewMatrix, projectionMatrix);
+    // 官方绘制本帧读缓冲，物理更新结果下一帧才显示；零粒子时也交换。
+    [this.readIndex, this.writeIndex] = [this.writeIndex, this.readIndex];
+  }
+
+  private updatePhysics(): void {
     const gl = this.gl;
     const cfg = this.config;
 
@@ -533,7 +525,7 @@ class ParticleEmitter {
       gl.uniform1f(this.physicsUniforms.u_AngleRadius, cfg.angleRadius);
       gl.uniform2fv(this.physicsUniforms.u_SpeedRange, cfg.speedRange);
       gl.uniform3fv(this.physicsUniforms.u_Gravity, cfg.gravity);
-      gl.uniform1ui(this.physicsUniforms.u_Seed, this.seed++);
+      gl.uniform1ui(this.physicsUniforms.u_Seed, this.seed);
 
       gl.bindVertexArray(this.vaos[this.readIndex]);
       gl.bindBufferBase(
@@ -548,11 +540,12 @@ class ParticleEmitter {
       gl.disable(gl.RASTERIZER_DISCARD);
       gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 0, null);
     }
-
-    [this.readIndex, this.writeIndex] = [this.writeIndex, this.readIndex];
   }
 
-  render(viewMatrix: Float32Array, projectionMatrix: Float32Array): void {
+  private render(
+    viewMatrix: Float32Array,
+    projectionMatrix: Float32Array,
+  ): void {
     const gl = this.gl;
     const cfg = this.config;
 
@@ -593,7 +586,7 @@ class ParticleEmitter {
     }
 
     if (this.activeParticles > 0) {
-      gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, this.activeParticles);
+      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, this.activeParticles);
     }
 
     for (let i = 0; i < 4; i++) {
@@ -621,12 +614,14 @@ export class PetalsParticleSystem {
   private textures: HTMLImageElement[] = [];
   private rafId = 0;
   private recoveryRafId = 0;
-  private dpr = 1;
+  private viewMatrix: Float32Array | null = null;
+  private projectionMatrix: Float32Array | null = null;
+  private renderedDisplacement = 0;
+  private pointerAnchorClientX: number | null = null;
 
   private currentDisplacement = 0;
   private isHovering = false;
   private destroyed = false;
-  private started = false;
 
   private physicsProgram: WebGLProgram | null = null;
   private renderProgram: WebGLProgram | null = null;
@@ -635,16 +630,12 @@ export class PetalsParticleSystem {
   private readonly boundMouseEnter: () => void;
   private readonly boundMouseLeave: () => void;
   private readonly boundResize: () => void;
-  private readonly boundBlur: () => void;
-  private readonly boundFocus: () => void;
 
   constructor() {
     this.boundMouseMove = this.handleMouseMove.bind(this);
     this.boundMouseEnter = this.handleMouseEnter.bind(this);
     this.boundMouseLeave = this.handleMouseLeave.bind(this);
     this.boundResize = this.handleResize.bind(this);
-    this.boundBlur = this.handleBlur.bind(this);
-    this.boundFocus = this.handleFocus.bind(this);
   }
 
   async startWithTextures(
@@ -654,7 +645,6 @@ export class PetalsParticleSystem {
   ): Promise<void> {
     if (!container || this.destroyed || signal?.aborted) return;
     this.container = container;
-    this.dpr = window.devicePixelRatio || 1;
 
     try {
       this.canvas = document.createElement("canvas");
@@ -679,7 +669,6 @@ export class PetalsParticleSystem {
       this.createEmitters();
       this.bindEvents();
       this.startLoop();
-      this.started = true;
     } catch (e) {
       if (e instanceof DOMException && e.name === "AbortError") {
         return;
@@ -709,8 +698,8 @@ export class PetalsParticleSystem {
     ]);
     this.renderProgram = createProgram(gl, vsRender, fsRender);
 
-    const w = this.canvas!.width / this.dpr;
-    const h = this.canvas!.height / this.dpr;
+    const w = this.canvas!.width;
+    const h = this.canvas!.height;
     this.camera = new Camera(
       vec3(0, 0, 5),
       vec3(0, 0, -1),
@@ -718,6 +707,9 @@ export class PetalsParticleSystem {
       Math.PI / 4,
     );
     this.camera.setAspect(w / (h || 1));
+    this.viewMatrix = this.camera.getViewMatrix();
+    // 官方只在初始化时计算投影；resize 仅更新画布和视口。
+    this.projectionMatrix = this.camera.getProjectionMatrix();
 
     gl.deleteShader(vsPhysics);
     gl.deleteShader(vsRender);
@@ -772,33 +764,27 @@ export class PetalsParticleSystem {
   private renderFrame(): void {
     const gl = this.gl;
     const camera = this.camera;
-    if (!gl || !camera) return;
+    if (!gl || !camera || !this.viewMatrix || !this.projectionMatrix) return;
 
-    camera.position[0] = 50 * this.currentDisplacement;
-    const viewMatrix = camera.getViewMatrix();
-    const projectionMatrix = camera.getProjectionMatrix();
+    if (this.renderedDisplacement !== this.currentDisplacement) {
+      camera.position[0] = 50 * this.currentDisplacement;
+      this.viewMatrix = camera.getViewMatrix();
+      this.renderedDisplacement = this.currentDisplacement;
+    }
 
     gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
 
     for (const emitter of this.emitters) {
-      emitter.updatePhysics();
-      emitter.render(viewMatrix, projectionMatrix);
+      emitter.update(this.viewMatrix, this.projectionMatrix);
     }
   }
 
   private resizeCanvas(): void {
     if (!this.canvas || !this.container) return;
-    const w = this.container.offsetWidth;
-    const h = this.container.offsetHeight;
-    this.canvas.width = w * this.dpr;
-    this.canvas.height = h * this.dpr;
-    this.canvas.style.width = `${w}px`;
-    this.canvas.style.height = `${h}px`;
-
-    if (this.camera && w > 0 && h > 0) {
-      this.camera.setAspect(w / h);
-    }
+    const rect = this.container.getBoundingClientRect();
+    this.canvas.width = rect.width;
+    this.canvas.height = rect.height;
 
     if (this.gl) {
       this.gl.viewport(0, 0, this.canvas.width, this.canvas.height);
@@ -811,24 +797,27 @@ export class PetalsParticleSystem {
     this.container.addEventListener("mouseenter", this.boundMouseEnter);
     this.container.addEventListener("mouseleave", this.boundMouseLeave);
     window.addEventListener("resize", this.boundResize);
-    window.addEventListener("blur", this.boundBlur);
-    window.addEventListener("focus", this.boundFocus);
   }
 
   private handleMouseMove(e: MouseEvent): void {
-    if (!this.container || !this.isHovering) return;
-    const rect = this.container.getBoundingClientRect();
-    const x = (e.clientX - rect.left) / rect.width;
-    this.currentDisplacement = x * 2 - 1;
+    if (!this.container || this.container.clientWidth <= 0) return;
+    // 异步挂载可能错过 mouseenter，由首个 mousemove 建立进入状态。
+    if (!this.isHovering) this.handleMouseEnter();
+    this.pointerAnchorClientX ??= e.clientX;
+    this.currentDisplacement =
+      (e.clientX - this.pointerAnchorClientX) / this.container.clientWidth;
   }
 
   private handleMouseEnter(): void {
     this.isHovering = true;
+    this.pointerAnchorClientX = null;
     cancelAnimationFrame(this.recoveryRafId);
   }
 
   private handleMouseLeave(): void {
     this.isHovering = false;
+    this.pointerAnchorClientX = null;
+    cancelAnimationFrame(this.recoveryRafId);
     const startTime = performance.now();
     const startDisplacement = this.currentDisplacement;
 
@@ -848,18 +837,6 @@ export class PetalsParticleSystem {
     this.resizeCanvas();
   }
 
-  private handleBlur(): void {
-    cancelAnimationFrame(this.rafId);
-    this.started = false;
-  }
-
-  private handleFocus(): void {
-    if (!this.started) {
-      this.started = true;
-      this.startLoop();
-    }
-  }
-
   destroy(): void {
     if (this.destroyed) return;
     this.destroyed = true;
@@ -872,8 +849,6 @@ export class PetalsParticleSystem {
       this.container.removeEventListener("mouseleave", this.boundMouseLeave);
     }
     window.removeEventListener("resize", this.boundResize);
-    window.removeEventListener("blur", this.boundBlur);
-    window.removeEventListener("focus", this.boundFocus);
 
     if (this.gl) {
       for (const emitter of this.emitters) emitter.dispose();
@@ -885,6 +860,9 @@ export class PetalsParticleSystem {
     this.canvas?.remove();
     this.canvas = null;
     this.gl = null;
+    this.viewMatrix = null;
+    this.projectionMatrix = null;
+    this.camera = null;
     this.container = null;
     this.emitters = [];
     this.physicsProgram = null;
