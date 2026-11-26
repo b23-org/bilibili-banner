@@ -18,8 +18,9 @@ export interface BannerInfoBarProps {
 
 /**
  * BannerInfoBar 双模式信息栏
- * - stage 模式：展示当前运行 ref.name、日期、聚合 Tag、外链跳转图标、多版本选择 Popover
- * - card 模式：展示 entry.refs[0].name、日期、聚合 Tag、多版本入口 Popover
+ * - stage 模式：展示当前运行 ref.name、日期、聚合 Tag、版本选择 Popover
+ * - card 模式：展示 entry.refs[0].name、日期、聚合 Tag、版本入口 Popover
+ * - 两种模式的标题与日期均可选中，有外链时标题与图标共同构成跳转入口
  * - 官方胶囊样式 (.channel-link) 与 Popover 无缝协同
  */
 export function BannerInfoBar({
@@ -99,32 +100,30 @@ export function BannerInfoBar({
       {/* 左侧主体信息区 */}
       <div className="banner-info-bar__left">
         <div className="banner-info-bar__title-row">
-          <span className="banner-info-bar__title" title={title}>
-            {title}
-          </span>
-          {link && (
+          {link ? (
             <a
               href={link}
               target="_blank"
               rel="noopener noreferrer"
+              draggable={false}
               className="banner-info-bar__link"
-              title="前往活动页面"
-              onClick={(e) => e.stopPropagation()}
+              title={`${title}`}
+              onClick={(e) => {
+                e.stopPropagation();
+                const selection = window.getSelection();
+                // 拖选标题文字后松开鼠标时，不触发外链跳转。
+                if (
+                  e.detail > 0 &&
+                  selection &&
+                  !selection.isCollapsed &&
+                  selection.rangeCount > 0 &&
+                  selection.getRangeAt(0).intersectsNode(e.currentTarget)
+                ) {
+                  e.preventDefault();
+                }
+              }}
             >
-              <span
-                style={{
-                  position: "absolute",
-                  width: "1px",
-                  height: "1px",
-                  padding: 0,
-                  margin: "-1px",
-                  overflow: "hidden",
-                  clip: "rect(0, 0, 0, 0)",
-                  border: 0,
-                }}
-              >
-                前往活动页面
-              </span>
+              <span className="banner-info-bar__title">{title}</span>
               <svg
                 width={mode === "stage" ? 16 : 13}
                 height={mode === "stage" ? 16 : 13}
@@ -142,6 +141,10 @@ export function BannerInfoBar({
                 <line x1="10" y1="14" x2="21" y2="3" />
               </svg>
             </a>
+          ) : (
+            <span className="banner-info-bar__title" title={title}>
+              {title}
+            </span>
           )}
         </div>
 
@@ -169,7 +172,7 @@ export function BannerInfoBar({
                 onClick={(e) => e.stopPropagation()}
               >
                 <span className="b-capsule__text">
-                  {`多版本 (${refs.length})`}
+                  {`版本 (${refs.length})`}
                 </span>
                 <svg
                   width="10"

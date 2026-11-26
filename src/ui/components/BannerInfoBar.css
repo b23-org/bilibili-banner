@@ -10,6 +10,18 @@
   width: 100%;
 }
 
+.banner-info-bar__title,
+.banner-info-bar__date {
+  user-select: text;
+}
+
+.banner-info-bar__title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* ──────────────── stage 舞台模式 ──────────────── */
 .banner-info-bar--stage {
   padding: 12px 20px;
@@ -18,7 +30,7 @@
 .banner-info-bar--stage .banner-info-bar__title {
   font-size: 16px;
   font-weight: 600;
-  color: #18191c;
+  color: inherit;
   line-height: 1.4;
 }
 
@@ -36,12 +48,9 @@
 .banner-info-bar--card .banner-info-bar__title {
   font-size: 13px;
   font-weight: 500;
-  color: #18191c;
+  color: inherit;
   line-height: 1.3;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  max-width: 50%;
+  max-width: 100%;
 }
 
 .banner-info-bar--card .banner-info-bar__date {
@@ -70,6 +79,7 @@
   align-items: center;
   gap: 6px;
   min-width: 0;
+  color: #18191c;
 }
 
 .banner-info-bar__meta-row {
@@ -86,26 +96,30 @@
   flex-wrap: wrap;
 }
 
-/* 外链跳转图标按钮 */
+/* 标题与外链图标共同构成链接 */
 .banner-info-bar__link {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  color: #9499a0;
-  line-height: 1;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+  color: inherit;
   text-decoration: none;
   transition: color 0.2s cubic-bezier(0.2, 0, 0, 1);
-  padding: 2px;
   border-radius: 4px;
+  user-select: text;
 }
 
-.banner-info-bar__link:hover {
-  color: #00aeec;
+.banner-info-bar__link:focus-visible {
+  outline: 2px solid #00aeec;
+  outline-offset: 3px;
 }
 
 .banner-info-bar__link-icon {
   flex-shrink: 0;
   display: block;
+  color: #9499a0;
+  transition: color 0.2s cubic-bezier(0.2, 0, 0, 1);
 }
 
 /* 图标尺寸与对应模式的 title 字号严密等大 */
@@ -117,6 +131,11 @@
 .banner-info-bar--card .banner-info-bar__link-icon {
   width: 13px;
   height: 13px;
+}
+
+.banner-info-bar__link:is(:hover, :focus-visible),
+.banner-info-bar__link:is(:hover, :focus-visible) .banner-info-bar__link-icon {
+  color: #00aeec;
 }
 
 /* ──────────────── 右侧多版本入口 ──────────────── */
