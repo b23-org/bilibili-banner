@@ -125,8 +125,8 @@ export function BannerInfoBar({
             >
               <span className="banner-info-bar__title">{title}</span>
               <svg
-                width={mode === "stage" ? 16 : 13}
-                height={mode === "stage" ? 16 : 13}
+                width={mode === "stage" ? 16 : 14}
+                height={mode === "stage" ? 16 : 14}
                 viewBox="0 0 24 24"
                 fill="none"
                 stroke="currentColor"
@@ -165,11 +165,12 @@ export function BannerInfoBar({
         <div className="banner-info-bar__right">
           <Popover
             placement={popoverPlacement}
-            trigger={
+            trigger={(isOpen) => (
               <button
                 type="button"
                 className="b-capsule b-capsule--select banner-info-bar__capsule"
-                onClick={(e) => e.stopPropagation()}
+                aria-expanded={isOpen}
+                aria-haspopup="menu"
               >
                 <span className="b-capsule__text">
                   {`版本 (${refs.length})`}
@@ -191,7 +192,7 @@ export function BannerInfoBar({
                   />
                 </svg>
               </button>
-            }
+            )}
           >
             <div className="v-popover-menu">
               {refs.map((r, index) => {

@@ -203,7 +203,7 @@
   background: transparent;
   color: #18191c;
   font-family: inherit;
-  font-size: 13px;
+  font-size: var(--font-md);
   white-space: nowrap;
   cursor: pointer;
   user-select: none;

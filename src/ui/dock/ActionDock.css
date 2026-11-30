@@ -42,6 +42,12 @@
   transform: translateY(-2px);
 }
 
+.action-dock__btn:focus-visible {
+  border-color: #00aeec;
+  color: #00aeec;
+  box-shadow: 0 0 0 3px rgba(0, 174, 236, 0.3);
+}
+
 .action-dock__btn:active {
   transform: translateY(0);
   box-shadow: 0 2px 6px rgba(0, 174, 236, 0.2);
@@ -70,7 +76,7 @@
   transform: translate3d(6px, -50%, 0);
   background-color: #ffffff;
   color: #18191c;
-  font-size: 12px;
+  font-size: var(--font-sm);
   font-weight: 400;
   line-height: 1.4;
   white-space: nowrap;
@@ -93,15 +99,15 @@
   border-top: 1px solid #e3e5e7;
 }
 
-/* 悬停激活：防误触 120ms 延时，向左微滑入淡出 */
-.action-dock__btn[data-tooltip]:hover::after {
+/* 悬停或键盘聚焦激活：防误触 120ms 延时，向左微滑入淡出 */
+.action-dock__btn[data-tooltip]:is(:hover, :focus-visible)::after {
   opacity: 1;
   visibility: visible;
   transform: translate3d(0, -50%, 0);
   transition-delay: 0.12s;
 }
 
-.action-dock__btn[data-tooltip]:hover::before {
+.action-dock__btn[data-tooltip]:is(:hover, :focus-visible)::before {
   opacity: 1;
   visibility: visible;
   transform: translate3d(0, -50%, 0) rotate(45deg);

@@ -36,6 +36,42 @@
   margin-left: auto;
 }
 
+/* ──────────────── 数量信息位与竖向分割线 ──────────────── */
+.filter-bar__divider {
+  width: 1px;
+  height: 14px;
+  background-color: var(--border-regular);
+  flex-shrink: 0;
+}
+
+.filter-bar__count {
+  display: inline-flex;
+  align-items: center;
+  height: 28px;
+  font-size: var(--font-md);
+  color: #9499a0;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  user-select: text;
+  line-height: 1;
+}
+
+@media (min-width: 1701px) {
+  .filter-bar__count {
+    height: 32px;
+  }
+}
+
+.filter-bar__count-text {
+  line-height: 1;
+}
+
+.filter-bar__count-num {
+  margin: 0 3px;
+  color: var(--text-secondary);
+  font-weight: 500;
+}
+
 /* ──────────────── 排序与重置按钮样式 ──────────────── */
 .filter-bar__action-btn {
   display: inline-flex;
@@ -57,10 +93,10 @@
   background: transparent;
   background-color: transparent;
   border: none;
+  border-radius: 4px;
   color: #61666d;
   cursor: pointer;
   padding: 0 4px;
-  outline: none;
   transition: color 0.3s cubic-bezier(0.2, 0, 0, 1);
 }
 
@@ -68,4 +104,10 @@
   color: #00aeec;
   background: transparent;
   background-color: transparent;
+}
+
+.filter-bar__reset-btn:focus-visible {
+  color: var(--primary-color);
+  outline: 2px solid var(--primary-color);
+  outline-offset: 2px;
 }

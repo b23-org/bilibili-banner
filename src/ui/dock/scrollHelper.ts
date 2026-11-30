@@ -17,6 +17,14 @@ export function navigateToScrollTop({
   threshold = 800,
   leadDistance = 350,
 }: NavigateOptions): void {
+  const prefersReducedMotion =
+    typeof window !== "undefined" &&
+    window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+  if (prefersReducedMotion) {
+    container.scrollTop = targetTop;
+    return;
+  }
+
   const currentTop = container.scrollTop;
   const distance = Math.abs(targetTop - currentTop);
 

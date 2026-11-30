@@ -14,6 +14,9 @@
   --text-secondary: #61666d; /* 次级文字 */
   --bg-hover: #e3e5e7; /* 悬停背景 */
   --brand-blue-thin: #dff6fd; /* 激活浅蓝背景 */
+  --font-lg: 16px; /* 一级区块标题 */
+  --font-md: 14px; /* 正文、按钮与主要信息 */
+  --font-sm: 12px; /* 辅助元信息、日期与徽章 */
 }
 
 /* ── Modern CSS Reset ── */
@@ -31,11 +34,22 @@ body {
   overflow: hidden;
   background-color: var(--bg-page);
   font-family:
-    -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial,
-    sans-serif;
+    -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB",
+    "Microsoft YaHei", "Noto Sans CJK SC", "Source Han Sans SC", "Segoe UI",
+    Roboto, Helvetica, Arial, sans-serif;
   color: var(--text-primary);
+  line-height: 1.5;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
+  font-size: inherit;
+  line-height: inherit;
 }
 
 img,
@@ -188,7 +202,7 @@ video {
 .loading-banner p {
   margin: 0;
   text-align: center;
-  font-size: 14px;
+  font-size: var(--font-md);
 }
 
 /* GitHub 风格 Loading Spinner */
@@ -230,7 +244,7 @@ video {
 
 .load-failed-title {
   margin: 0;
-  font-size: 15px;
+  font-size: var(--font-md);
   font-weight: 600;
   color: #c0392b;
 }
@@ -268,8 +282,8 @@ video {
   border: 1px solid var(--border-light);
   background-color: var(--bg-page);
   text-decoration: none;
-  font-family: inherit;
-  font-size: 13px;
+  font-size: var(--font-md);
+  line-height: 1;
   cursor: pointer;
   user-select: none;
   outline: none;
@@ -298,6 +312,12 @@ video {
 .channel-link:hover {
   background-color: var(--bg-hover);
   color: var(--text-primary);
+}
+
+.b-capsule:focus-visible,
+.channel-link:focus-visible {
+  border-color: var(--primary-color);
+  box-shadow: 0 0 0 2px rgba(0, 174, 236, 0.25);
 }
 
 /* 激活态（展开或当前选中） */
@@ -355,11 +375,13 @@ video {
   display: inline-flex;
   align-items: center;
   color: var(--text-secondary);
-  font-size: 13px;
+  font-size: var(--font-md);
+  line-height: 1;
   height: 28px;
   text-decoration: none;
   background: transparent;
   border: none;
+  border-radius: 4px;
   cursor: pointer;
   padding: 0 4px;
   user-select: none;
@@ -377,6 +399,13 @@ video {
 .b-capsule-action:hover,
 .channel-link__right:hover {
   color: var(--primary-color);
+}
+
+.b-capsule-action:focus-visible,
+.channel-link__right:focus-visible {
+  color: var(--primary-color);
+  outline: 2px solid var(--primary-color);
+  outline-offset: 2px;
 }
 
 /* B站 Popover 菜单与选项规范 (.more-channel-popover / .name) */
@@ -399,7 +428,7 @@ video {
   border: none;
   background: transparent;
   color: var(--text-primary);
-  font-size: 13px;
+  font-size: var(--font-md);
   font-family: inherit;
   white-space: nowrap;
   height: 32px;
@@ -413,7 +442,8 @@ video {
     color 0.2s cubic-bezier(0.2, 0, 0, 1);
 }
 
-.more-channel-popover .name:hover {
+.more-channel-popover .name:hover,
+.more-channel-popover .name:focus-visible {
   background-color: var(--bg-hover);
   color: var(--text-primary);
 }
@@ -446,5 +476,41 @@ video {
   }
   100% {
     background-position: 0 50%;
+  }
+}
+
+/* ==========================================================================
+   减少动效偏好降级 (prefers-reduced-motion)
+   仅抑制 UI 壳层动效，保留 #banner-container 内部历史横幅还原内容
+   ========================================================================== */
+@media (prefers-reduced-motion: reduce) {
+  #banner-container.is-loading .loading-banner,
+  #banner-container[data-state="loading"] .loading-banner,
+  .banner-card__skeleton,
+  .banner-card.is-highlight-pulse,
+  .loading-spinner {
+    animation: none;
+  }
+
+  .b-capsule,
+  .channel-link,
+  .b-capsule__arrow,
+  .channel-link__more__arrow,
+  .b-capsule-action,
+  .channel-link__right,
+  .more-channel-popover .name,
+  .v-popover,
+  .v-popover-menu__item,
+  .v-toast-container,
+  .action-dock__btn,
+  .action-dock__btn::before,
+  .action-dock__btn::after,
+  .banner-card,
+  .banner-info-bar__link,
+  .banner-info-bar__link-icon,
+  .tag-badge,
+  .filter-bar__reset-btn {
+    animation-duration: 0.01ms;
+    transition-duration: 0.01ms;
   }
 }

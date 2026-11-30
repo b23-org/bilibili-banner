@@ -1,4 +1,8 @@
-import type { ComponentChildren } from "preact";
+import type {
+  ComponentChildren,
+  TargetedKeyboardEvent,
+  TargetedMouseEvent,
+} from "preact";
 import { createPortal } from "preact/compat";
 import { useCallback, useEffect, useRef, useState } from "preact/hooks";
 import "./Popover.css";
@@ -201,6 +205,52 @@ export function Popover({
     }, hideDelay);
   };
 
+  // 触发器点击切换（兼顾键盘与触屏操作）
+  const handleTriggerClick = (e: TargetedMouseEvent<HTMLDivElement>) => {
+    e.stopPropagation();
+    clearShowTimer();
+    clearHideTimer();
+    clearUnmountTimer();
+    if (isOpen) {
+      closeImmediately();
+    } else {
+      openPopover();
+    }
+  };
+
+  // 将焦点归还触发器内的交互元素
+  const focusTriggerElement = useCallback(() => {
+    const target = triggerRef.current?.querySelector<HTMLElement>(
+      "button, [href], [tabindex]:not([tabindex='-1'])",
+    );
+    target?.focus();
+  }, []);
+
+  // 触发器键盘操作：ArrowDown 展开并聚焦首项，Escape 收起
+  const handleTriggerKeyDown = (e: TargetedKeyboardEvent<HTMLDivElement>) => {
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      clearShowTimer();
+      clearHideTimer();
+      if (!isOpen) {
+        openPopover();
+      }
+      requestAnimationFrame(() => {
+        const firstItem = contentRef.current?.querySelector<HTMLElement>(
+          ".v-popover-menu__item, button, [href]",
+        );
+        firstItem?.focus();
+      });
+      return;
+    }
+
+    if (e.key === "Escape" && isOpen) {
+      e.stopPropagation();
+      closeImmediately();
+      focusTriggerElement();
+    }
+  };
+
   // 浮层内容点击
   const handleContentClick = () => {
     if (closeOnContentClick) {
@@ -217,7 +267,7 @@ export function Popover({
     };
   }, []);
 
-  // 当弹窗挂载时，监听全局滚动、尺寸变化和外部点击
+  // 当弹窗挂载时，监听全局滚动、尺寸变化、外部点击与 Escape 键
   useEffect(() => {
     if (!isMounted) {
       return;
@@ -237,32 +287,49 @@ export function Popover({
       closeImmediately();
     };
 
+    const handleDocumentKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && isOpen) {
+        closeImmediately();
+        focusTriggerElement();
+      }
+    };
+
     const handleScrollOrResize = () => {
       updatePosition();
     };
 
     document.addEventListener("mousedown", handleDocumentClick);
+    document.addEventListener("keydown", handleDocumentKeyDown);
     window.addEventListener("scroll", handleScrollOrResize, true);
     window.addEventListener("resize", handleScrollOrResize);
 
     return () => {
       document.removeEventListener("mousedown", handleDocumentClick);
+      document.removeEventListener("keydown", handleDocumentKeyDown);
       window.removeEventListener("scroll", handleScrollOrResize, true);
       window.removeEventListener("resize", handleScrollOrResize);
     };
-  }, [isMounted, updatePosition, closeImmediately]);
+  }, [
+    isMounted,
+    isOpen,
+    updatePosition,
+    closeImmediately,
+    focusTriggerElement,
+  ]);
 
   const triggerContent =
     typeof trigger === "function" ? trigger(isOpen) : trigger;
 
   return (
     <>
-      {/* biome-ignore lint/a11y/noStaticElementInteractions: Popover 悬浮触发器容器需要监听 mouseenter/mouseleave */}
+      {/* biome-ignore lint/a11y/noStaticElementInteractions: Popover 触发器包装容器需委托处理悬浮与点击/键盘展开 */}
       <div
         ref={triggerRef}
         className={`v-popover-trigger-wrap ${isOpen ? "is-open" : ""} ${className}`.trim()}
         onMouseEnter={handleTriggerMouseEnter}
         onMouseLeave={handleTriggerMouseLeave}
+        onClick={handleTriggerClick}
+        onKeyDown={handleTriggerKeyDown}
       >
         {triggerContent}
       </div>

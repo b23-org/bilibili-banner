@@ -33,14 +33,14 @@
 }
 
 .banner-gallery__empty-title {
-  font-size: 16px;
+  font-size: var(--font-lg);
   font-weight: 500;
   color: #18191c;
   margin: 0 0 8px;
 }
 
 .banner-gallery__empty-desc {
-  font-size: 13px;
+  font-size: var(--font-md);
   color: #9499a0;
   margin: 0 0 20px;
 }

@@ -1,3 +1,4 @@
+import type { TargetedKeyboardEvent } from "preact";
 import { resolveAssetUrl } from "../../core/preload";
 import { store } from "../../state/store";
 import type { BannerConfig, BannerEntry } from "../../types";
@@ -64,6 +65,13 @@ export function BannerCard({ entry, className = "" }: BannerCardProps) {
     }
   };
 
+  const handleKeyDown = (e: TargetedKeyboardEvent<HTMLDivElement>) => {
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      handleClick();
+    }
+  };
+
   const cardClasses = [
     "banner-card",
     isActive ? "is-active" : "",
@@ -76,14 +84,14 @@ export function BannerCard({ entry, className = "" }: BannerCardProps) {
 
   return (
     <div className={cardClasses}>
-      {/* 顶部静态预览区：仅该区域响应点击切换 Banner */}
+      {/* 顶部静态预览区：仅该区域响应点击或键盘触发切换 Banner */}
       {/* biome-ignore lint/a11y/useSemanticElements: 预览图片区域作为互动卡片切换按钮 */}
-      {/* biome-ignore lint/a11y/useKeyWithClickEvents: 仅支持鼠标点击交互 */}
       <div
         role="button"
         tabIndex={0}
         className="banner-card__preview"
         onClick={handleClick}
+        onKeyDown={handleKeyDown}
         aria-label={`${ref?.name || "Banner"} - ${entry.date}`}
       >
         {preloadState === "loading" && (

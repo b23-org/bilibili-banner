@@ -6,7 +6,7 @@ AGENTS.md
 
 # Dependencies
 node_modules/
-public/
+public/assets
 
 # Build and Distribution
 dist/

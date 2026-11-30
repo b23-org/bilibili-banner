@@ -20,6 +20,7 @@ export function FilterBar({ className = "" }: FilterBarProps) {
   const currentYear = store.year.value;
   const currentTag = store.tag.value;
   const currentOrder = store.order.value;
+  const totalCount = store.filtered.value.length;
 
   // 年份选择逻辑
   const handleSelectYear = (year: string | null) => {
@@ -50,12 +51,14 @@ export function FilterBar({ className = "" }: FilterBarProps) {
         <Popover
           placement="bottom-start"
           closeOnContentClick={true}
-          trigger={
+          trigger={(isOpen) => (
             <button
               type="button"
               className={`b-capsule b-capsule--select ${
                 currentYear !== null ? "is-active b-capsule--current" : ""
               }`}
+              aria-expanded={isOpen}
+              aria-haspopup="menu"
             >
               <span className="b-capsule__text">
                 {currentYear ? `${currentYear}年` : "全部年份"}
@@ -77,7 +80,7 @@ export function FilterBar({ className = "" }: FilterBarProps) {
                 />
               </svg>
             </button>
-          }
+          )}
         >
           <div className="v-popover-menu v-popover-menu--grid">
             <button
@@ -108,7 +111,7 @@ export function FilterBar({ className = "" }: FilterBarProps) {
         <Popover
           placement="bottom-start"
           closeOnContentClick={true}
-          trigger={
+          trigger={(isOpen) => (
             <button
               type="button"
               className={`b-capsule b-capsule--select ${
@@ -116,6 +119,8 @@ export function FilterBar({ className = "" }: FilterBarProps) {
                   ? "is-active b-capsule--current"
                   : ""
               }`}
+              aria-expanded={isOpen}
+              aria-haspopup="menu"
             >
               <span className="b-capsule__text">
                 {currentTag ? TAG_LABELS[currentTag] : "静态"}
@@ -137,7 +142,7 @@ export function FilterBar({ className = "" }: FilterBarProps) {
                 />
               </svg>
             </button>
-          }
+          )}
         >
           <div className="v-popover-menu">
             {TAG_ORDER.map((tag) => (
@@ -159,6 +164,13 @@ export function FilterBar({ className = "" }: FilterBarProps) {
             ))}
           </div>
         </Popover>
+
+        <span className="filter-bar__divider" aria-hidden="true" />
+        <span className="filter-bar__count" aria-live="polite">
+          <span className="filter-bar__count-text">
+            共<span className="filter-bar__count-num">{totalCount}</span>期
+          </span>
+        </span>
 
         {/* 3. 重置按钮：仅在非默认筛选条件时渲染 */}
         {hasActiveFilters && (
