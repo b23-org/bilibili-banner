@@ -4804,5 +4804,68 @@
         }
       }
     ]
+  },
+  {
+    "date": "2026-11-26",
+    "refs": [
+      {
+        "name": "毛孩子电视台征集中！",
+        "id": "2026-11-26-h16-t1024",
+        "tags": ["img"],
+        "tid": [1024],
+        "config": {
+          "type": "simple-image",
+          "layer": {
+            "src": "2026-11-26-h16-t1024/773402e4424d288dc1d123390eb8cef149913f2b.png"
+          },
+          "logo": {
+            "src": "logo/2026/db125c1336f66d47a92a002dd5e79db2a13e65cd.png"
+          },
+          "link": "https://www.bilibili.com/blackboard/era/DH2Y2M7GOOhdnaNE.html"
+        }
+      }
+    ]
+  },
+  {
+    "date": "2026-11-28",
+    "refs": [
+      {
+        "name": "三角洲行动烽火世界杯",
+        "id": "2026-11-28-h00-t1008",
+        "tags": ["img"],
+        "tid": [1008],
+        "config": {
+          "type": "simple-image",
+          "layer": {
+            "src": "2026-11-28-h00-t1008/aae1b0e511c6e18b4438b32eb0bb8027f59e639e.png"
+          },
+          "logo": {
+            "src": "logo/2026/6820a20d2033f786aaf3d4a069cda5c74f8b9922.png"
+          },
+          "link": "https://live.bilibili.com/1921272912"
+        }
+      }
+    ]
+  },
+  {
+    "date": "2026-11-29",
+    "refs": [
+      {
+        "name": "高百接力赛总决赛",
+        "id": "2026-11-29-h08-t1018",
+        "tags": ["img"],
+        "tid": [1018],
+        "config": {
+          "type": "simple-image",
+          "layer": {
+            "src": "2026-11-29-h08-t1018/fe3219121f31741f03653c9bfffc6197f9bd74a1.png"
+          },
+          "logo": {
+            "src": "logo/2026/943b4a656dd7fba93e4e61c087eda972b5486b89.png"
+          },
+          "link": "https://live.bilibili.com/1977218188"
+        }
+      }
+    ]
   }
 ]
