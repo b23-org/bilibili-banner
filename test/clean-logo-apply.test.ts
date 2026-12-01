@@ -218,13 +218,16 @@ describe("Logo 批量执行与恢复", () => {
     const f = fixture();
     const beforeManifest = fs.readFileSync(f.manifest, "utf8");
     const beforeRules = fs.readFileSync(f.rules, "utf8");
-    const rename = fs.renameSync;
-    vi.spyOn(fs, "renameSync").mockImplementation((from, to) => {
-      if (String(to).includes("variants-logo")) throw new Error("模拟归档失败");
-      rename(from, to);
-    });
     expect(() =>
-      applyDecisions(f.decisions, f.years, f.revision, f.root),
+      applyDecisions(f.decisions, f.years, f.revision, f.root, {
+        hooks: {
+          onBeforeApplyOperation: (op) => {
+            if (op.kind === "archive-logo") {
+              throw new Error("模拟归档失败");
+            }
+          },
+        },
+      }),
     ).toThrow("已回滚");
     expect(fs.readFileSync(f.manifest, "utf8")).toBe(beforeManifest);
     expect(fs.readFileSync(f.rules, "utf8")).toBe(beforeRules);

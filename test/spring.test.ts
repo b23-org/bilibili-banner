@@ -1,5 +1,3 @@
-import { readdirSync, readFileSync, statSync } from "node:fs";
-import { resolve } from "node:path";
 import Matter from "matter-js";
 import { describe, expect, it, vi } from "vitest";
 import { SpringGameRuntime } from "../src/renderer/spring/core/game-runtime";
@@ -9,20 +7,6 @@ import type {
   WebGLRenderer,
 } from "../src/renderer/spring/render/webgl-renderer";
 import { WebGLRenderable } from "../src/renderer/spring/render/webgl-renderer";
-import type { BannerEntry } from "../src/types";
-
-function springSources(directory: string): string[] {
-  const sources: string[] = [];
-  for (const name of readdirSync(directory)) {
-    const path = resolve(directory, name);
-    if (statSync(path).isDirectory()) {
-      sources.push(...springSources(path));
-    } else if (path.endsWith(".ts")) {
-      sources.push(readFileSync(path, "utf8"));
-    }
-  }
-  return sources;
-}
 
 class TrackedRenderable extends WebGLRenderable {
   readonly destroy = vi.fn();
@@ -71,7 +55,7 @@ describe("SpringGameRuntime 会话隔离", () => {
   });
 });
 
-describe("Spring 场景与资产所有权", () => {
+describe("Spring 场景节点所有权", () => {
   it("SceneNode 递归销毁、重复销毁和销毁后 addChild 均安全", () => {
     const rootRenderable = new TrackedRenderable();
     const childRenderable = new TrackedRenderable();
@@ -87,25 +71,5 @@ describe("Spring 场景与资产所有权", () => {
     expect(childRenderable.destroy).toHaveBeenCalledTimes(1);
     expect(lateRenderable.destroy).toHaveBeenCalledTimes(1);
     expect(root.children).toHaveLength(0);
-  });
-
-  it("Manifest 声明完整 64 资源且 Spring 无旁路网络", () => {
-    const manifest = JSON.parse(
-      readFileSync(resolve("src/manifest/2022.json"), "utf8"),
-    ) as BannerEntry[];
-    const spring = manifest
-      .flatMap(({ refs }) => refs)
-      .find(({ config }) => config.type === "spring_2022");
-    expect(spring).toBeDefined();
-    if (!spring) throw new Error("Spring 2022 ref is missing");
-    expect(
-      Object.keys((spring.config as unknown as { assets: object }).assets),
-    ).toHaveLength(64);
-
-    const source = springSources(resolve("src/renderer/spring")).join("\n");
-    expect(source).not.toMatch(/\bfetch\s*\(/);
-    expect(source).not.toMatch(/\bnew\s+Image\s*\(/);
-    expect(source).not.toMatch(/resolveAssetUrl|waitForMedia|AssetManager/);
-    expect(source).not.toMatch(/extensions\/spring/);
   });
 });

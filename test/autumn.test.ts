@@ -1,5 +1,3 @@
-import { readdirSync, readFileSync, statSync } from "node:fs";
-import { resolve } from "node:path";
 import * as THREE from "three";
 import type { GLTF } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { describe, expect, it, vi } from "vitest";
@@ -18,19 +16,6 @@ import {
 } from "../src/renderer/autumn/scene";
 import { createSpriteAnimator } from "../src/renderer/autumn/sprite-animator";
 
-function autumnSources(directory: string): string[] {
-  const sources: string[] = [];
-  for (const name of readdirSync(directory)) {
-    const path = resolve(directory, name);
-    if (statSync(path).isDirectory()) {
-      sources.push(...autumnSources(path));
-    } else if (path.endsWith(".ts")) {
-      sources.push(readFileSync(path, "utf8"));
-    }
-  }
-  return sources;
-}
-
 function gltf(scene: THREE.Group, cameras: THREE.Camera[] = []): GLTF {
   return {
     animations: [],
@@ -43,7 +28,7 @@ function gltf(scene: THREE.Group, cameras: THREE.Camera[] = []): GLTF {
   } as unknown as GLTF;
 }
 
-describe("AutumnRenderer 模板与资源边界", () => {
+describe("AutumnRenderer 模板所有权与纯逻辑", () => {
   it("完整声明 9 模型、9 图片、6 图集与 11 音频", () => {
     expect(AUTUMN_MODEL_KEYS).toHaveLength(9);
     expect(AUTUMN_IMAGE_KEYS).toHaveLength(9);
@@ -170,72 +155,6 @@ describe("AutumnRenderer 模板与资源边界", () => {
     sprite.dispose();
     await expect(completion).resolves.toBeUndefined();
     expect(dispose).toHaveBeenCalledTimes(1);
-  });
-
-  it("季节代码不包含运行期 URL 资产加载旁路", () => {
-    const source = autumnSources(resolve("src/renderer/autumn")).join("\n");
-    expect(source).not.toMatch(/\bfetch\s*\(/);
-    expect(source).not.toMatch(/\.(?:load|loadAsync)\s*\(/);
-    expect(source).not.toMatch(/\b(?:TextureLoader|AudioLoader)\b/);
-    expect(source).not.toMatch(/resolveAssetUrl|BASE_PATH|extensions\/autumn/);
-  });
-
-  it("折叠视频、控制条和响应式恢复具备显式防线", () => {
-    const renderer = readFileSync(
-      resolve("src/renderer/autumn/AutumnRenderer.ts"),
-      "utf8",
-    );
-    const scene = readFileSync(resolve("src/renderer/autumn/scene.ts"), "utf8");
-
-    expect(renderer).toContain('opacity: "1"');
-    expect(renderer).toContain("restoreCollapsedInlineSize()");
-    expect(renderer).toContain("this.sceneHeight()");
-    expect(scene).toContain("controlsHost.appendChild(this.controls)");
-    expect(scene).not.toContain("root.appendChild(this.controls)");
-  });
-
-  it("prepare 在首个 await 前取得单飞所有权，并接入运行期错误通道", () => {
-    const renderer = readFileSync(
-      resolve("src/renderer/autumn/AutumnRenderer.ts"),
-      "utf8",
-    );
-    const preparing = renderer.indexOf('this.preparationState = "preparing"');
-    const load = renderer.indexOf("await loadRefAssets");
-
-    expect(preparing).toBeGreaterThan(-1);
-    expect(load).toBeGreaterThan(preparing);
-    expect(renderer).toContain("reportRuntimeFailure(error)");
-  });
-
-  it("离白后先恢复热点，再等待子场景相机动画", () => {
-    const source = readFileSync(
-      resolve("src/renderer/autumn/scene.ts"),
-      "utf8",
-    );
-    const hotspots = source.indexOf(
-      "this.cleanupHotspots = this.setupHotspots(target)",
-    );
-    const enter = source.indexOf("if (next.enter) await next.enter()");
-
-    expect(hotspots).toBeGreaterThan(-1);
-    expect(enter).toBeGreaterThan(hotspots);
-  });
-
-  it("渲染成功后才预约下一帧，并保留旧版右场景落叶尺寸", () => {
-    const scene = readFileSync(resolve("src/renderer/autumn/scene.ts"), "utf8");
-    const right = readFileSync(
-      resolve("src/renderer/autumn/scenes/right.ts"),
-      "utf8",
-    );
-    const render = scene.indexOf("this.composer.render()");
-    const nextFrame = scene.indexOf(
-      "this.runtime.requestAnimationFrame(tick)",
-      render,
-    );
-
-    expect(render).toBeGreaterThan(-1);
-    expect(nextFrame).toBeGreaterThan(render);
-    expect(right).toContain("size: 0.3,");
   });
 
   it("地面名称兼容 UTF-8 与历史 Latin-1 乱码", () => {

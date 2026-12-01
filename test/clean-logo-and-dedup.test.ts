@@ -1,30 +1,78 @@
-import { describe, expect, it } from "vitest";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { afterEach, describe, expect, it } from "vitest";
 import { parseDecisions } from "../scripts/clean-logo/review";
-import {
-  evaluateBBoxCentering,
-  loadLogoRules,
-} from "../scripts/clean-logo/scan";
+import { evaluateBBoxCentering } from "../scripts/clean-logo/scan";
 import { loadKnownAssetIndex } from "../scripts/grab/dedup";
-import { buildGrabConfig } from "../scripts/grab/pipeline";
+import { resolveWorkspacePaths } from "../scripts/shared/paths";
+
+const tempRoots: string[] = [];
+
+afterEach(() => {
+  for (const root of tempRoots.splice(0)) {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
 
 describe("纯内存判重与已知资产索引 loadKnownAssetIndex", () => {
-  it("能快速从 Manifest 与 logo-rules 中投影出已知切图集合", () => {
-    const config = buildGrabConfig();
-    const t0 = performance.now();
-    const assetIndex = loadKnownAssetIndex(config);
-    const duration = performance.now() - t0;
+  it("从自包含 Manifest 与 logo-rules.variants 中准确投影已知文件名集合，并在元数据损坏时立即抛错", () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "dedup-index-"));
+    tempRoots.push(root);
+    const paths = resolveWorkspacePaths(root);
+    fs.mkdirSync(paths.manifestDir, { recursive: true });
+    fs.mkdirSync(path.dirname(paths.logoRulesFile), { recursive: true });
 
-    expect(duration).toBeLessThan(300);
-    expect(assetIndex.size).toBeGreaterThan(2000);
+    const standardLogo = `${"a".repeat(40)}.png`;
+    const variantLogo = `${"b".repeat(40)}.png`;
+    const slice1 = `${"1".repeat(40)}.png`;
+    const slice2 = `${"2".repeat(40)}.webm`;
 
-    expect(assetIndex.has("cc7076d2639f877181621311ded1d425d29a89bd.png")).toBe(
-      true,
+    fs.writeFileSync(
+      paths.logoRulesFile,
+      JSON.stringify({
+        standards: { "2026": `logo/2026/${standardLogo}` },
+        preserve: [],
+        variants: [variantLogo],
+      }),
+    );
+    fs.writeFileSync(
+      path.join(paths.manifestDir, "2026.json"),
+      JSON.stringify([
+        {
+          date: "2026-12-01",
+          refs: [
+            {
+              id: "2026-12-01-h00-t0",
+              name: "sample",
+              tags: ["video"],
+              tid: [0],
+              config: {
+                type: "official_2021",
+                layers: [
+                  {
+                    resources: [
+                      { src: `2026-12-01-h00-t0/${slice1}` },
+                      { src: `2026-12-01-h00-t0/${slice2}` },
+                    ],
+                  },
+                ],
+                logo: { src: `logo/2026/${standardLogo}` },
+              },
+            },
+          ],
+        },
+      ]),
     );
 
-    const rules = loadLogoRules(config.paths.logoRulesFile);
-    for (const variant of rules.variants) {
-      expect(assetIndex.has(variant)).toBe(true);
-    }
+    const index = loadKnownAssetIndex(paths);
+    expect([...index].sort()).toEqual(
+      [slice1, slice2, standardLogo, variantLogo].sort(),
+    );
+
+    // 清单损坏时严禁静默降级返回残缺集合
+    fs.writeFileSync(path.join(paths.manifestDir, "2025.json"), "{bad json");
+    expect(() => loadKnownAssetIndex(paths)).toThrow("Manifest");
   });
 });
 

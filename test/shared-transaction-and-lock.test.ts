@@ -3,7 +3,6 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { processEmptyDirectories } from "../scripts/check-data/clean";
 import { applyDecisions } from "../scripts/clean-logo/apply";
 import { reviewRevision } from "../scripts/clean-logo/review";
 import { scanLogos } from "../scripts/clean-logo/scan";
@@ -88,14 +87,12 @@ describe("ArchiveTransaction 故障注入与崩溃恢复", () => {
     fs.mkdirSync(stagedBanner, { recursive: true });
     fs.writeFileSync(path.join(stagedBanner, "new.png"), "new-asset");
 
-    // 构造一个已执行完文件替换但尚未写入 COMMITTED 标记的“进程断电残留现场”
     const tx = new ArchiveTransaction(paths);
     tx.stagePathFromExternal(stagedBanner, bannerDir);
     tx.stageJsonWrite(manifestPath, [
       { date: "2026-12-01", refs: [{ id: "new" }] },
     ]);
 
-    // 拦截清理逻辑：直接在提交点前手工模拟进程崩溃（手动移动并保留未提交的 tx 目录）
     const journalPath = path.join(tx.txDir, "journal.json");
     fs.writeFileSync(
       journalPath,
@@ -125,11 +122,9 @@ describe("ArchiveTransaction 故障注入与崩溃恢复", () => {
     fs.mkdirSync(path.join(tx.txDir, "backup"), { recursive: true });
     fs.renameSync(bannerDir, path.join(tx.txDir, "backup/0001"));
     fs.renameSync(path.join(tx.txDir, "staged/0001"), bannerDir);
-    // 此时磁盘上 bannerDir 已变成 new.png，而 manifest 尚未替换或正处于半途，且无 COMMITTED
 
     expect(fs.existsSync(path.join(bannerDir, "new.png"))).toBe(true);
 
-    // 任一后续工具持锁时自动触发恢复
     withWriteLock(paths, () => {});
 
     expect(fs.existsSync(path.join(bannerDir, "old.png"))).toBe(true);
@@ -161,7 +156,6 @@ describe("ArchiveTransaction 故障注入与崩溃恢复", () => {
       });
     }).toThrow("模拟提交后清理前进程退出");
 
-    // 事务目录仍残留，但 COMMITTED 标记已存在
     expect(fs.readdirSync(paths.txRootDir)).toHaveLength(1);
 
     recoverPendingTransactions(paths);
@@ -190,8 +184,19 @@ describe("ArchiveTransaction 故障注入与崩溃恢复", () => {
 });
 
 describe("跨进程共用 SQLite 档案写锁一致性", () => {
-  it("双进程并发 grab 发布至同一年份清单时排队合并，不丢失任何一方条目", async () => {
+  it("双进程并发 grab 发布至同一年份清单时真实排队合并，不丢失任何一方条目", async () => {
     const paths = createTempWorkspace();
+    const releaseFirst = path.join(paths.cacheDir, "release-p1");
+
+    let markP1InLock!: () => void;
+    const p1InLock = new Promise<void>((resolve) => {
+      markP1InLock = resolve;
+    });
+
+    let markP2ReadyToAcquire!: () => void;
+    const p2ReadyToAcquire = new Promise<void>((resolve) => {
+      markP2ReadyToAcquire = resolve;
+    });
 
     const workerScript = `
       import fs from "node:fs";
@@ -204,7 +209,7 @@ describe("跨进程共用 SQLite 档案写锁一致性", () => {
       const root = process.env.TEST_ROOT!;
       const tid = Number(process.env.TEST_TID!);
       const sliceName = process.env.TEST_SLICE!;
-      const holdMs = Number(process.env.HOLD_MS ?? "0");
+      const releaseFile = process.env.RELEASE_FILE ?? "";
 
       const config = buildGrabConfig({ root });
       const bundle = convertSnapshotToBundle(
@@ -222,6 +227,8 @@ describe("跨进程共用 SQLite 档案写锁一致性", () => {
       fs.mkdirSync(stagedDir, { recursive: true });
       fs.writeFileSync(path.join(stagedDir, sliceName), "data-" + tid);
 
+      process.stdout.write("READY\\n");
+
       publishStagedBundles(
         "2026-12-01",
         [{ bundle, stagedEntries: [{ entry, stagedDir }] }],
@@ -229,33 +236,55 @@ describe("跨进程共用 SQLite 档案写锁一致性", () => {
         config,
         false,
         createSilentReporter(),
-        holdMs > 0
+        releaseFile
           ? {
               onBeforeCommit: () => {
-                Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, holdMs);
+                process.stdout.write("IN_LOCK\\n");
+                const deadline = Date.now() + 5000;
+                while (!fs.existsSync(releaseFile) && Date.now() < deadline) {
+                  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 15);
+                }
               },
             }
           : undefined,
       );
     `;
 
-    const [p1, p2] = await Promise.all([
-      spawnTsxWorker(workerScript, {
+    // 先启动进程 1 并确定性等待其进入写锁临界区
+    const p1 = spawnTsxWorker(
+      workerScript,
+      {
         TEST_ROOT: paths.root,
         TEST_TID: "0",
         TEST_SLICE: `${"1".repeat(40)}.png`,
-        HOLD_MS: "150",
-      }),
-      spawnTsxWorker(workerScript, {
+        RELEASE_FILE: releaseFirst,
+      },
+      (out) => {
+        if (out.includes("IN_LOCK")) markP1InLock();
+      },
+    );
+
+    await p1InLock;
+
+    // 进程 1 仍持有锁时启动进程 2，待进程 2 完成启动进入抢锁状态后再放行进程 1
+    const p2 = spawnTsxWorker(
+      workerScript,
+      {
         TEST_ROOT: paths.root,
         TEST_TID: "1008",
         TEST_SLICE: `${"2".repeat(40)}.png`,
-        HOLD_MS: "50",
-      }),
-    ]);
+      },
+      (out) => {
+        if (out.includes("READY")) markP2ReadyToAcquire();
+      },
+    );
 
-    expect(p1.code).toBe(0);
-    expect(p2.code).toBe(0);
+    await p2ReadyToAcquire;
+    fs.writeFileSync(releaseFirst, "1");
+
+    const [r1, r2] = await Promise.all([p1, p2]);
+    expect(r1.code).toBe(0);
+    expect(r2.code).toBe(0);
 
     const entries = JSON.parse(
       fs.readFileSync(path.join(paths.manifestDir, "2026.json"), "utf8"),
@@ -308,11 +337,10 @@ describe("跨进程共用 SQLite 档案写锁一致性", () => {
       ]),
     );
 
-    // 1. clean-logo 先在锁外扫描得到草稿版本
+    // 1. clean-logo 锁外扫描获得草稿版本后，grab 先提交新条目 -> 旧草稿必须被拒绝
     const staleYears = scanLogos({}, paths);
     const staleRevision = reviewRevision(paths);
 
-    // 2. 独立 grab 发布一条同年新条目
     const config = buildGrabConfig({ paths });
     const newSlice = `${"9".repeat(40)}.png`;
     const bundle = convertSnapshotToBundle(
@@ -337,7 +365,6 @@ describe("跨进程共用 SQLite 档案写锁一致性", () => {
       createSilentReporter(),
     );
 
-    // 3. 应用过期草稿必须报版本变化，且刚入库的 1005 条目仍在
     expect(() =>
       applyDecisions(
         [{ year: "2026", fileName: variant, action: "replace" }],
@@ -352,11 +379,62 @@ describe("跨进程共用 SQLite 档案写锁一致性", () => {
     );
     expect(afterReject).toHaveLength(2);
 
-    // 4. 反向顺序：子进程持写锁进行 clean-logo 时，并发 grab 等待锁释放后在最新清单上合并
-    const freshYears = scanLogos({}, paths);
-    const freshRevision = reviewRevision(paths);
+    // 2. 反向顺序：确定性让子进程 1 先持锁执行 clean-logo，子进程 2 grab 真实抢锁等待释放后合并
+    const releaseClean = path.join(paths.cacheDir, "release-clean-logo");
+    let markCleanInLock!: () => void;
+    const cleanInLock = new Promise<void>((resolve) => {
+      markCleanInLock = resolve;
+    });
+    let markGrabReady!: () => void;
+    const grabReady = new Promise<void>((resolve) => {
+      markGrabReady = resolve;
+    });
 
-    const grabWorker = spawnTsxWorker(
+    const cleanWorker = spawnTsxWorker(
+      `
+      import fs from "node:fs";
+      import { applyDecisions } from "./scripts/clean-logo/apply.ts";
+      import { reviewRevision } from "./scripts/clean-logo/review.ts";
+      import { scanLogos } from "./scripts/clean-logo/scan.ts";
+      import { resolveWorkspacePaths } from "./scripts/shared/paths.ts";
+
+      const paths = resolveWorkspacePaths(process.env.TEST_ROOT!);
+      const releaseFile = process.env.RELEASE_FILE!;
+      const variant = process.env.VARIANT!;
+      const years = scanLogos({}, paths);
+      const rev = reviewRevision(paths);
+
+      applyDecisions(
+        [{ year: "2026", fileName: variant, action: "replace" }],
+        years,
+        rev,
+        paths,
+        {
+          hooks: {
+            onBeforeCommit: () => {
+              process.stdout.write("CLEAN_IN_LOCK\\n");
+              const deadline = Date.now() + 5000;
+              while (!fs.existsSync(releaseFile) && Date.now() < deadline) {
+                Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 15);
+              }
+            },
+          },
+        },
+      );
+      `,
+      {
+        TEST_ROOT: paths.root,
+        RELEASE_FILE: releaseClean,
+        VARIANT: variant,
+      },
+      (out) => {
+        if (out.includes("CLEAN_IN_LOCK")) markCleanInLock();
+      },
+    );
+
+    await cleanInLock;
+
+    const grabContender = spawnTsxWorker(
       `
       import fs from "node:fs";
       import path from "node:path";
@@ -365,40 +443,48 @@ describe("跨进程共用 SQLite 档案写锁一致性", () => {
       import { createSilentReporter } from "./scripts/grab/reporter.ts";
       import { convertSnapshotToBundle } from "./scripts/grab/transform.ts";
 
-      // 稍等主进程先进入 clean-logo 锁
-      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 40);
-      const root = process.env.TEST_ROOT!;
-      const config = buildGrabConfig({ root });
-      const slice = "${"8".repeat(40)}.png";
-      const bundle = convertSnapshotToBundle(
-        { tids: [1020], layers: [], preview: "https://i0.hdslb.com/bfs/archive/" + slice, name: "food" },
+      const config = buildGrabConfig({ root: process.env.TEST_ROOT! });
+      const foodSlice = "${"8".repeat(40)}.png";
+      const foodBundle = convertSnapshotToBundle(
+        {
+          tids: [1020],
+          layers: [],
+          preview: "https://i0.hdslb.com/bfs/archive/" + foodSlice,
+          name: "food",
+        },
         "2026-12-01",
         "10",
       );
-      const stagedDir = path.join(config.paths.stagingRootDir, "food");
-      fs.mkdirSync(stagedDir, { recursive: true });
-      fs.writeFileSync(path.join(stagedDir, slice), "food");
-      publishStagedBundles("2026-12-01", [{ bundle, stagedEntries: [{ entry: bundle.entries[0]!, stagedDir }] }], new Map(), config, false, createSilentReporter());
+      const foodStagedDir = path.join(config.paths.stagingRootDir, "food");
+      fs.mkdirSync(foodStagedDir, { recursive: true });
+      fs.writeFileSync(path.join(foodStagedDir, foodSlice), "food");
+
+      process.stdout.write("GRAB_READY\\n");
+      publishStagedBundles(
+        "2026-12-01",
+        [{ bundle: foodBundle, stagedEntries: [{ entry: foodBundle.entries[0]!, stagedDir: foodStagedDir }] }],
+        new Map(),
+        config,
+        false,
+        createSilentReporter(),
+      );
       `,
       { TEST_ROOT: paths.root },
-    );
-
-    applyDecisions(
-      [{ year: "2026", fileName: variant, action: "replace" }],
-      freshYears,
-      freshRevision,
-      paths,
-      {
-        hooks: {
-          onBeforeCommit: () => {
-            Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 150);
-          },
-        },
+      (out) => {
+        if (out.includes("GRAB_READY")) markGrabReady();
       },
     );
 
-    const workerOutcome = await grabWorker;
-    expect(workerOutcome.code).toBe(0);
+    await grabReady;
+    await new Promise((r) => setTimeout(r, 20));
+    fs.writeFileSync(releaseClean, "1");
+
+    const [cleanOutcome, grabOutcome] = await Promise.all([
+      cleanWorker,
+      grabContender,
+    ]);
+    expect(cleanOutcome.code).toBe(0);
+    expect(grabOutcome.code).toBe(0);
 
     const finalManifest = JSON.parse(
       fs.readFileSync(path.join(paths.manifestDir, "2026.json"), "utf8"),
@@ -411,10 +497,19 @@ describe("跨进程共用 SQLite 档案写锁一致性", () => {
 
   it("check-data --clean 与 grab 并发作用于初始空月份目录时：发布成功后清单引用的素材始终存在", async () => {
     const paths = createTempWorkspace();
-    // 预置初始空的 2026/12 目录与一个真正无关的空目录 2025/01
     fs.mkdirSync(path.join(paths.assetsDir, "2026/12"), { recursive: true });
     fs.mkdirSync(path.join(paths.assetsDir, "2025/01/orphan"), {
       recursive: true,
+    });
+
+    const releaseGrab = path.join(paths.cacheDir, "release-grab");
+    let markGrabInLock!: () => void;
+    const grabInLock = new Promise<void>((resolve) => {
+      markGrabInLock = resolve;
+    });
+    let markCleanReady!: () => void;
+    const cleanReady = new Promise<void>((resolve) => {
+      markCleanReady = resolve;
     });
 
     const slice = `${"7".repeat(40)}.png`;
@@ -428,6 +523,7 @@ describe("跨进程共用 SQLite 档案写锁一致性", () => {
       import { convertSnapshotToBundle } from "./scripts/grab/transform.ts";
 
       const config = buildGrabConfig({ root: process.env.TEST_ROOT! });
+      const releaseFile = process.env.RELEASE_FILE!;
       const slice = "${slice}";
       const bundle = convertSnapshotToBundle(
         { tids: [0], layers: [], preview: "https://i0.hdslb.com/bfs/archive/" + slice, name: "home" },
@@ -437,16 +533,59 @@ describe("跨进程共用 SQLite 档案写锁一致性", () => {
       const stagedDir = path.join(config.paths.stagingRootDir, "home");
       fs.mkdirSync(stagedDir, { recursive: true });
       fs.writeFileSync(path.join(stagedDir, slice), "home-bytes");
-      publishStagedBundles("2026-12-01", [{ bundle, stagedEntries: [{ entry: bundle.entries[0]!, stagedDir }] }], new Map(), config, false, createSilentReporter());
+      publishStagedBundles(
+        "2026-12-01",
+        [{ bundle, stagedEntries: [{ entry: bundle.entries[0]!, stagedDir }] }],
+        new Map(),
+        config,
+        false,
+        createSilentReporter(),
+        {
+          onBeforeCommit: () => {
+            process.stdout.write("GRAB_IN_LOCK\\n");
+            const deadline = Date.now() + 5000;
+            while (!fs.existsSync(releaseFile) && Date.now() < deadline) {
+              Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 15);
+            }
+          },
+        },
+      );
       `,
-      { TEST_ROOT: paths.root },
+      { TEST_ROOT: paths.root, RELEASE_FILE: releaseGrab },
+      (out) => {
+        if (out.includes("GRAB_IN_LOCK")) markGrabInLock();
+      },
     );
 
-    const cleanResult = processEmptyDirectories(paths, true);
-    const grabOutcome = await grabWorker;
+    await grabInLock;
 
-    expect(cleanResult.errors).toEqual([]);
+    const cleanWorker = spawnTsxWorker(
+      `
+      import { processEmptyDirectories } from "./scripts/check-data/clean.ts";
+      import { resolveWorkspacePaths } from "./scripts/shared/paths.ts";
+
+      const paths = resolveWorkspacePaths(process.env.TEST_ROOT!);
+      process.stdout.write("CLEAN_READY\\n");
+      const res = processEmptyDirectories(paths, true);
+      if (res.errors.length > 0) process.exit(2);
+      `,
+      { TEST_ROOT: paths.root },
+      (out) => {
+        if (out.includes("CLEAN_READY")) markCleanReady();
+      },
+    );
+
+    await cleanReady;
+    await new Promise((r) => setTimeout(r, 20));
+    fs.writeFileSync(releaseGrab, "1");
+
+    const [grabOutcome, cleanOutcome] = await Promise.all([
+      grabWorker,
+      cleanWorker,
+    ]);
+
     expect(grabOutcome.code).toBe(0);
+    expect(cleanOutcome.code).toBe(0);
     expect(fs.existsSync(path.join(paths.assetsDir, "2025"))).toBe(false);
     expect(
       fs.existsSync(

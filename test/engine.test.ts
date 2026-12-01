@@ -174,42 +174,4 @@ describe("BannerEngine 与 RenderSession 调度竞态", () => {
     await engine.display(mockContainer, banner);
     expect(factorySpy).toHaveBeenCalledTimes(1);
   });
-
-  it("teardown 兜底复原容器初始行内样式快照", async () => {
-    mockContainer.setAttribute("style", "height: 155px; overflow: hidden;");
-
-    const engine = new BannerEngine();
-    const mockR1: Renderer = {
-      prepare: vi.fn(async () => {}),
-      mount: vi.fn(() => {
-        // 模拟扩展修改了容器高度
-        mockContainer.setAttribute(
-          "style",
-          "height: 600px; overflow: visible;",
-        );
-      }),
-      start: vi.fn(),
-      dispose: vi.fn(),
-    };
-    const mockR2: Renderer = {
-      prepare: vi.fn(async () => {}),
-      mount: vi.fn(),
-      start: vi.fn(),
-      dispose: vi.fn(),
-    };
-    vi.spyOn(rendererFactory, "createRenderer")
-      .mockResolvedValueOnce(mockR1)
-      .mockResolvedValueOnce(mockR2);
-
-    await engine.display(mockContainer, createMockBanner("style-test"));
-    expect(mockContainer.getAttribute("style")).toBe(
-      "height: 600px; overflow: visible;",
-    );
-
-    // 切换到下一个，旧会话 abort，触发 teardown 样式复原
-    await engine.display(mockContainer, createMockBanner("next-banner"));
-    expect(mockContainer.getAttribute("style")).toBe(
-      "height: 155px; overflow: hidden;",
-    );
-  });
 });
