@@ -1,5 +1,5 @@
-import { REGIONS } from "./core/regions";
-import type { GrabOptions } from "./support/types";
+import { REGIONS } from "./regions";
+import type { GrabOptions } from "./types";
 
 export type CliParseResult =
   | { readonly status: "success"; readonly options: GrabOptions }
@@ -25,9 +25,6 @@ function padEndWithVisualWidth(str: string, targetWidth: number): string {
   return str + " ".repeat(paddingLength);
 }
 
-/**
- * 打印 CLI 使用帮助与分区对照表
- */
 export function printUsageHelp(): void {
   const columns = 4;
   const colWidth = 22;
@@ -61,9 +58,6 @@ Options:
 ${gridOutput}`);
 }
 
-/**
- * 解析命令行参数数组
- */
 export function parseCommandLineArguments(
   argv: readonly string[],
 ): CliParseResult {
@@ -73,7 +67,7 @@ export function parseCommandLineArguments(
 
   let i = 0;
   while (i < args.length) {
-    const arg = args[i];
+    const arg = args[i]!;
 
     if (arg === "-h" || arg === "--help") {
       return { status: "help" };
@@ -100,14 +94,13 @@ export function parseCommandLineArguments(
         .filter(Boolean);
 
       for (const segment of tidSegments) {
-        const tid = Number.parseInt(segment, 10);
-        if (Number.isNaN(tid)) {
+        if (!/^\d+$/.test(segment)) {
           return {
             status: "error",
             errorMessage: `无效的分区ID: "${segment}" 不是数字`,
           };
         }
-
+        const tid = Number.parseInt(segment, 10);
         const isValid = REGIONS.some((r) => r.id === tid);
         if (!isValid) {
           return {
@@ -125,7 +118,10 @@ export function parseCommandLineArguments(
       continue;
     }
 
-    i++;
+    return {
+      status: "error",
+      errorMessage: `未知参数: "${arg}"，请使用 -h 查看帮助`,
+    };
   }
 
   return {

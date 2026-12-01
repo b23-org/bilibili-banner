@@ -1,7 +1,7 @@
 import { startReviewServer } from "./server";
 import type { CleanLogoOptions } from "./types";
 
-function parseCliArgs(args: string[]): CleanLogoOptions | "help" {
+function parseCliArgs(args: readonly string[]): CleanLogoOptions | "help" {
   const options: CleanLogoOptions = {};
   for (let i = 0; i < args.length; i++) {
     const arg = args[i]!;
@@ -12,8 +12,9 @@ function parseCliArgs(args: string[]): CleanLogoOptions | "help" {
       );
     }
     const [flag, inline] = arg.split("=");
-    if (!["--year", "-y", "--port"].includes(flag!))
+    if (!["--year", "-y", "--port"].includes(flag!)) {
       throw new Error(`未知参数：${arg}`);
+    }
     const value = inline ?? args[++i];
     if (flag === "--port") {
       if (
@@ -26,8 +27,9 @@ function parseCliArgs(args: string[]): CleanLogoOptions | "help" {
       }
       options.port = Number(value);
     } else {
-      if (!value || !/^\d{4}$/.test(value))
+      if (!value || !/^\d{4}$/.test(value)) {
         throw new Error("--year 必须为四位年份。");
+      }
       options.targetYear = value;
     }
   }

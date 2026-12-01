@@ -28,29 +28,24 @@ export const REGIONS: readonly RegionInfo[] = [
   { name: "手工", id: 1019, route: "handmake", channelId: 29 },
   { name: "美食", id: 1020, route: "food", channelId: 17 },
   { name: "小剧场", id: 1021, route: "shortplay", channelId: 18 },
-  { name: "旅游出行", id: 1022, route: "travel", channelId: 30 },
-  { name: "三农", id: 1023, route: "rural", channelId: 31 },
-  { name: "动物", id: 1024, route: "animal", channelId: 22 },
-  { name: "亲子", id: 1025, route: "parenting", channelId: 32 },
-  { name: "健康", id: 1026, route: "health", channelId: 33 },
-  { name: "情感", id: 1027, route: "emotion", channelId: 34 },
-  { name: "神秘学", id: 1028, route: "mysticism", channelId: 44 },
-  { name: "vlog", id: 1029, route: "vlog", channelId: 23 },
-  { name: "生活兴趣", id: 1030, route: "life_joy", channelId: 35 },
-  { name: "生活经验", id: 1031, route: "life_experience", channelId: 36 },
-];
+  { name: "旅游出行", id: 1022, route: "travel", channelId: 22 },
+  { name: "三农", id: 1023, route: "rural", channelId: 23 },
+  { name: "动物", id: 1024, route: "animal", channelId: 30 },
+  { name: "亲子", id: 1025, route: "parenting", channelId: 31 },
+  { name: "健康", id: 1026, route: "health", channelId: 32 },
+  { name: "情感", id: 1027, route: "emotion", channelId: 33 },
+  { name: "生活兴趣", id: 1030, route: "interest", channelId: 34 },
+  { name: "生活经验", id: 1031, route: "experience", channelId: 35 },
+] as const;
 
-/**
- * 根据分区 tid 检索分区元数据
- */
+const REGION_BY_ID = new Map<number, RegionInfo>(
+  REGIONS.map((region) => [region.id, region]),
+);
+
 export function findRegionById(tid: number): RegionInfo | undefined {
-  return REGIONS.find((region) => region.id === tid);
+  return REGION_BY_ID.get(tid);
 }
 
-/**
- * 获取指定 tid 的可读展示名称（0 为首页主站）
- */
 export function getRegionDisplayName(tid: number): string {
-  const found = findRegionById(tid);
-  return found ? found.name : `分区#${tid}`;
+  return REGION_BY_ID.get(tid)?.name ?? `分区${tid}`;
 }

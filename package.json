@@ -9,9 +9,9 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "lint": "biome check --write src/ scripts/ public/ index.html 404.html test/",
-    "grab": "tsx scripts/grab/index.ts",
-    "clean-logo": "tsx scripts/clean-logo/index.ts",
-    "check-data": "tsx scripts/check-data/index.ts",
+    "grab": "tsx --disable-warning=ExperimentalWarning scripts/grab/index.ts",
+    "clean-logo": "tsx --disable-warning=ExperimentalWarning scripts/clean-logo/index.ts",
+    "check-data": "tsx --disable-warning=ExperimentalWarning scripts/check-data/index.ts",
     "test": "vitest run"
   },
   "dependencies": {

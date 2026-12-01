@@ -7,16 +7,92 @@ import {
 import { stripTypeScriptTypes } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { writeJsonAtomic } from "../shared/files";
+import {
+  DEFAULT_PROJECT_ROOT,
+  resolveWorkspacePaths,
+  type WorkspacePaths,
+} from "../shared/paths";
+import { withWriteLock } from "../shared/write-lock";
 import { applyDecisions } from "./apply";
 import {
   parseDecisions,
   reviewRevision,
   seedKnownVariantDecisions,
   validateCandidates,
-  writeJsonAtomic,
 } from "./review";
 import { scanLogos } from "./scan";
 import type { CleanLogoOptions, ReviewDraft, ReviewState } from "./types";
+
+function isProcessAlive(pid: number): boolean {
+  if (!Number.isInteger(pid) || pid <= 0) return false;
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code === "EPERM";
+  }
+}
+
+/**
+ * 获取审查服务单实例锁；若检测到遗留锁对应的 PID 已不存在，自动清理过期锁并接管启动
+ */
+export function acquireSingleInstanceLock(lockFile: string): () => void {
+  fs.mkdirSync(path.dirname(lockFile), { recursive: true });
+
+  const tryCreate = () => {
+    fs.writeFileSync(lockFile, `${process.pid}\n`, { flag: "wx" });
+  };
+
+  try {
+    tryCreate();
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "EEXIST") {
+      throw error;
+    }
+
+    let existingPid = NaN;
+    try {
+      existingPid = Number.parseInt(
+        fs.readFileSync(lockFile, "utf8").trim(),
+        10,
+      );
+    } catch {
+      existingPid = NaN;
+    }
+
+    if (existingPid !== process.pid && isProcessAlive(existingPid)) {
+      throw new Error(
+        `已有正在运行的 Logo 审查服务 (PID: ${existingPid})，请先关闭旧服务后再启动。`,
+      );
+    }
+
+    // 旧进程已异常退出，自动清理遗留锁文件并重新获取
+    fs.rmSync(lockFile, { force: true });
+    try {
+      tryCreate();
+    } catch {
+      throw new Error("已有正在运行的 Logo 审查服务，请先关闭旧服务后再启动。");
+    }
+  }
+
+  let released = false;
+  return () => {
+    if (released) return;
+    released = true;
+    try {
+      const current = Number.parseInt(
+        fs.readFileSync(lockFile, "utf8").trim(),
+        10,
+      );
+      if (current === process.pid) {
+        fs.rmSync(lockFile, { force: true });
+      }
+    } catch {
+      // 忽略退出清理异常
+    }
+  };
+}
 
 async function readBody(
   request: IncomingMessage,
@@ -30,8 +106,9 @@ async function readBody(
     chunks.push(buffer);
   }
   const body: unknown = JSON.parse(Buffer.concat(chunks).toString("utf8"));
-  if (!body || typeof body !== "object" || Array.isArray(body))
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
     throw new Error("无效请求。");
+  }
   return body as Record<string, unknown>;
 }
 
@@ -44,27 +121,28 @@ function json(response: ServerResponse, status: number, value: unknown): void {
 
 export async function startReviewServer(
   options: CleanLogoOptions,
-  root = process.cwd(),
+  rootOrPaths: string | WorkspacePaths = DEFAULT_PROJECT_ROOT,
 ): Promise<void> {
-  const cache = path.join(root, ".cache");
-  fs.mkdirSync(cache, { recursive: true });
-  const lock = path.join(cache, "clean-logo.lock");
-  try {
-    fs.writeFileSync(lock, String(process.pid), { flag: "wx" });
-  } catch {
-    throw new Error(
-      "已有审查服务或遗留锁文件。请关闭旧服务；若上次异常退出，确认进程已停止后删除 .cache/clean-logo.lock。",
-    );
-  }
-  const release = () => fs.rmSync(lock, { force: true });
+  const paths =
+    typeof rootOrPaths === "string"
+      ? resolveWorkspacePaths(rootOrPaths)
+      : rootOrPaths;
+
+  const release = acquireSingleInstanceLock(paths.cleanLogoLockFile);
   process.once("exit", release);
+
   try {
-    let revision = reviewRevision(root);
-    let years = scanLogos(options, root);
-    if (reviewRevision(root) !== revision)
+    // 扫描前短暂获取一次写锁以自动恢复任何中断遗留事务，随后立即释放锁
+    withWriteLock(paths, () => {});
+
+    let revision = reviewRevision(paths);
+    let years = scanLogos(options, paths);
+    if (reviewRevision(paths) !== revision) {
       throw new Error("扫描期间数据发生变化，请重新启动。");
+    }
+
     const draftFile = path.join(
-      cache,
+      paths.cacheDir,
       `logo-review-${options.targetYear ?? "all"}.json`,
     );
     let draft: ReviewDraft = { revision, decisions: [] };
@@ -72,8 +150,9 @@ export async function startReviewServer(
       const saved = JSON.parse(
         fs.readFileSync(draftFile, "utf8"),
       ) as ReviewDraft;
-      if (typeof saved.revision !== "string")
+      if (typeof saved.revision !== "string") {
         throw new Error(`草稿无效：${path.basename(draftFile)}`);
+      }
       draft = {
         revision: saved.revision,
         decisions: parseDecisions(saved.decisions),
@@ -86,11 +165,13 @@ export async function startReviewServer(
       };
       writeJsonAtomic(draftFile, draft);
     }
+
     let version = Date.now();
     let busy = false;
     let origin = "";
     let scanError = "";
     const uiDir = fileURLToPath(new URL("./ui/", import.meta.url));
+
     const server = createServer(async (request, response) => {
       response.setHeader("Cache-Control", "no-store");
       response.setHeader("X-Content-Type-Options", "nosniff");
@@ -102,6 +183,7 @@ export async function startReviewServer(
         json(response, 403, { error: "仅允许通过启动时显示的本机地址访问。" });
         return;
       }
+
       let ownsBusy = false;
       try {
         const url = new URL(request.url ?? "/", origin);
@@ -139,6 +221,7 @@ export async function startReviewServer(
             } satisfies ReviewState);
             return;
           }
+
           const staticFiles: Record<string, [string, string]> = {
             "/": ["index.html", "text/html; charset=utf-8"],
             "/app.js": ["app.ts", "text/javascript; charset=utf-8"],
@@ -155,11 +238,12 @@ export async function startReviewServer(
             );
             return;
           }
+
           const image = url.pathname.match(
             /^\/logos\/(\d{4})\/([a-f0-9]{40}\.png)$/,
           );
           if (image) {
-            const year = years.find((year) => year.year === image[1]);
+            const year = years.find((y) => y.year === image[1]);
             const allowed =
               year &&
               (year.standardSrc === `logo/${image[1]}/${image[2]}` ||
@@ -167,16 +251,16 @@ export async function startReviewServer(
             if (allowed) {
               response.setHeader("Content-Type", "image/png");
               response.end(
-                fs.readFileSync(
-                  path.join(root, "public/assets/logo", image[1]!, image[2]!),
-                ),
+                fs.readFileSync(path.join(paths.logoDir, image[1]!, image[2]!)),
               );
               return;
             }
           }
+
           json(response, 404, { error: "未找到该页面或资源。" });
           return;
         }
+
         if (
           request.method !== "POST" ||
           !["/api/draft", "/api/apply"].includes(url.pathname)
@@ -197,6 +281,7 @@ export async function startReviewServer(
         }
         busy = true;
         ownsBusy = true;
+
         const body = await readBody(request);
         if (body.version !== version || body.revision !== revision) {
           json(response, 409, {
@@ -204,6 +289,7 @@ export async function startReviewServer(
           });
           return;
         }
+
         if (url.pathname === "/api/draft") {
           const decisions = parseDecisions(body.decisions);
           validateCandidates(decisions, years);
@@ -221,21 +307,28 @@ export async function startReviewServer(
           json(response, 200, { version });
         } else {
           if (scanError) throw new Error(scanError);
-          if (draft.revision !== revision)
+          if (draft.revision !== revision) {
             throw new Error("草稿已过期，请清空标记并重新审查。");
+          }
           const deferred = draft.decisions.filter(
             (item) => item.action === "pending",
           );
-          const result = applyDecisions(draft.decisions, years, revision, root);
-          // 此后失败属于刷新/草稿保存失败，不能误报为替换失败或允许重复提交。
+          const result = applyDecisions(
+            draft.decisions,
+            years,
+            revision,
+            paths,
+          );
+          // 此后失败属于刷新/草稿保存失败，不能误报为替换失败或允许重复提交
           draft = { revision: "", decisions: [] };
           version++;
           const warnings: string[] = [];
           try {
-            revision = reviewRevision(root);
-            const nextYears = scanLogos(options, root);
-            if (reviewRevision(root) !== revision)
+            revision = reviewRevision(paths);
+            const nextYears = scanLogos(options, paths);
+            if (reviewRevision(paths) !== revision) {
               throw new Error("刷新期间数据发生变化");
+            }
             years = nextYears;
           } catch (error) {
             scanError = `执行已完成，但重新扫描失败，请重启工具：${error instanceof Error ? error.message : String(error)}`;
@@ -273,14 +366,16 @@ export async function startReviewServer(
         if (ownsBusy) busy = false;
       }
     });
+
     server.requestTimeout = 15000;
     await new Promise<void>((resolve, reject) => {
       server.once("error", reject);
       server.listen(options.port ?? 4174, "127.0.0.1", () => resolve());
     });
     const address = server.address();
-    if (!address || typeof address === "string")
+    if (!address || typeof address === "string") {
       throw new Error("无法获取服务端口。");
+    }
     origin = `http://127.0.0.1:${address.port}`;
     const stop = () => {
       server.close(() => process.exit(0));

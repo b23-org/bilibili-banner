@@ -1,12 +1,12 @@
-import { transformRawBannerDataToSnapshot } from "../core/parse";
-import { findRegionById, REGIONS, type RegionInfo } from "../core/regions";
-import { FetchError } from "../support/errors";
-import type {
-  BannerSnapshot,
-  GrabConfig,
-  RawBannerData,
-  Reporter,
-} from "../support/types";
+import { transformRawBannerDataToSnapshot } from "./parse";
+import { findRegionById, REGIONS, type RegionInfo } from "./regions";
+import {
+  type BannerSnapshot,
+  FetchError,
+  type GrabConfig,
+  type RawBannerData,
+  type Reporter,
+} from "./types";
 
 interface RegionApiResponse {
   code: number;
@@ -15,12 +15,13 @@ interface RegionApiResponse {
 }
 
 /**
- * 抓取指定分区的 Banner 数据（主站首页 region.id === 0 会自动使用主站 API）
+ * 抓取指定分区的 Banner 数据（主站首页 region.id === 0 使用 category=0）
  * 返回 null 表示该分区当前未配置 Banner
  */
 export async function fetchRegionSnapshot(
   region: RegionInfo,
   config: GrabConfig,
+  fetchImpl: typeof globalThis.fetch = globalThis.fetch,
 ): Promise<BannerSnapshot | null> {
   const apiUrl =
     region.id === 0
@@ -28,7 +29,7 @@ export async function fetchRegionSnapshot(
       : `https://api.bilibili.com/x/web-show/page/header/v2?category=1&region_id=${region.id}`;
 
   try {
-    const response = await fetch(apiUrl, {
+    const response = await fetchImpl(apiUrl, {
       signal: AbortSignal.timeout(config.fetchTimeoutMs),
       headers: {
         "User-Agent": config.userAgent,
@@ -49,7 +50,6 @@ export async function fetchRegionSnapshot(
     }
 
     const rawData = payload.data;
-    // 若既无静态图也无动画图层，判定该分区当前未配置 Banner
     if (
       !rawData.pic &&
       (!rawData.split_layer || rawData.split_layer === "{}")
@@ -67,79 +67,45 @@ export async function fetchRegionSnapshot(
   }
 }
 
-interface FetchTask {
-  readonly tid: number;
-  readonly name: string;
-  readonly execute: () => Promise<BannerSnapshot | null>;
-}
-
 /**
- * 根据指定的 tid 列表构建请求任务队列
- */
-function buildFetchTasks(
-  tids: readonly number[],
-  config: GrabConfig,
-): FetchTask[] {
-  const tasks: FetchTask[] = [];
-
-  const addRegionTask = (region: RegionInfo) => {
-    tasks.push({
-      tid: region.id,
-      name: region.name,
-      execute: () => fetchRegionSnapshot(region, config),
-    });
-  };
-
-  if (tids.length === 0) {
-    for (const region of REGIONS) {
-      addRegionTask(region);
-    }
-  } else {
-    for (const tid of tids) {
-      const found = findRegionById(tid);
-      if (found) {
-        addRegionTask(found);
-      }
-    }
-  }
-
-  return tasks;
-}
-
-/**
- * 串行执行所有分区的抓取任务，收集 BannerSnapshot 列表
+ * 串行请求所有目标分区的 Banner 快照（主站失败立即抛错中止，子分区失败记录并跳过）
  */
 export async function fetchAllSnapshots(
   tids: readonly number[],
   config: GrabConfig,
   report: Reporter,
+  fetchImpl: typeof globalThis.fetch = globalThis.fetch,
 ): Promise<BannerSnapshot[]> {
-  const tasks = buildFetchTasks(tids, config);
+  const regionsToFetch: RegionInfo[] =
+    tids.length === 0
+      ? [...REGIONS]
+      : tids
+          .map((tid) => findRegionById(tid))
+          .filter((region): region is RegionInfo => region !== undefined);
+
   const collectedSnapshots: BannerSnapshot[] = [];
 
-  for (const task of tasks) {
-    report({ type: "fetch:start", regionName: task.name });
+  for (const region of regionsToFetch) {
+    report({ type: "fetch:start", regionName: region.name });
 
     try {
-      const snapshot = await task.execute();
+      const snapshot = await fetchRegionSnapshot(region, config, fetchImpl);
       if (snapshot) {
         collectedSnapshots.push(snapshot);
-        report({ type: "fetch:done", regionName: task.name });
+        report({ type: "fetch:done", regionName: region.name });
       } else {
         report({
           type: "fetch:skip",
-          regionName: task.name,
+          regionName: region.name,
           reason: "该分区暂无配置",
         });
       }
     } catch (err: unknown) {
       const error = err instanceof Error ? err : new Error(String(err));
-      // 若首页抓取失败，属于致命异常立即中断；分区异常则记录跳过
-      if (task.tid === 0) {
-        report({ type: "fetch:error", regionName: task.name, error });
+      report({ type: "fetch:error", regionName: region.name, error });
+      if (region.id === 0) {
         throw error;
       }
-      report({ type: "fetch:error", regionName: task.name, error });
     }
   }
 

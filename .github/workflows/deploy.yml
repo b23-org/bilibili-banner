@@ -24,7 +24,7 @@ jobs:
 
       - name: Data validation
         run: |
-          pnpm check-data
+          pnpm check-data --manifest-only
 
       - name: Cloudflare setup
         run: pnpm exec tsx cloudflare/setup.ts

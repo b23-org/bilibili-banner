@@ -3,8 +3,15 @@ import path from "node:path";
 import {
   analyzeLogoImage,
   calculateLogoSimilarity,
-} from "../grab/core/logo-matcher";
-import type { LogoRules } from "../grab/support/types";
+  evaluateBBoxCentering,
+} from "../shared/logo-image";
+import { loadLogoRules } from "../shared/logo-rules";
+import { readAllManifests } from "../shared/manifest";
+import {
+  DEFAULT_PROJECT_ROOT,
+  resolveWorkspacePaths,
+  type WorkspacePaths,
+} from "../shared/paths";
 import type {
   CandidateLogoItem,
   CleanLogoOptions,
@@ -12,8 +19,10 @@ import type {
   YearScanResult,
 } from "./types";
 
+export { evaluateBBoxCentering, loadLogoRules };
+
 /**
- * 遍历 manifest 收集每个 Logo 对应的代表 Banner ID
+ * 遍历全部年度清单，收集每个 Logo 文件名首次出现的代表 Banner ID
  */
 export function collectManifestLogoBanners(
   manifestDir: string,
@@ -21,99 +30,21 @@ export function collectManifestLogoBanners(
   const bannerMap = new Map<string, string>();
   if (!fs.existsSync(manifestDir)) return bannerMap;
 
-  const files = fs
-    .readdirSync(manifestDir)
-    .filter((f) => f.endsWith(".json"))
-    .sort();
-
-  for (const file of files) {
-    try {
-      const content = fs.readFileSync(path.join(manifestDir, file), "utf8");
-      const list = JSON.parse(content) as {
-        refs?: { id?: string; config?: { logo?: { src?: string } } }[];
-      }[];
-
-      for (const group of list) {
-        for (const ref of group.refs ?? []) {
-          const logoSrc = ref.config?.logo?.src;
-          if (logoSrc && ref.id) {
-            const fileName = path.basename(logoSrc);
-            if (!bannerMap.has(fileName)) {
-              bannerMap.set(fileName, ref.id);
-            }
+  for (const { entries } of readAllManifests(manifestDir)) {
+    for (const group of entries) {
+      for (const ref of group.refs ?? []) {
+        const logoSrc = ref.config?.logo?.src;
+        if (logoSrc && ref.id) {
+          const fileName = path.basename(logoSrc);
+          if (!bannerMap.has(fileName)) {
+            bannerMap.set(fileName, ref.id);
           }
         }
       }
-    } catch {
-      // 忽略无法解析的 manifest
     }
   }
 
   return bannerMap;
-}
-
-/**
- * 读取 Logo 规则知识库
- */
-export function loadLogoRules(rulesPath: string): LogoRules {
-  if (!fs.existsSync(rulesPath)) {
-    return { standards: {}, preserve: [], variants: [] };
-  }
-  const parsed = JSON.parse(fs.readFileSync(rulesPath, "utf8")) as LogoRules;
-  if (
-    !parsed ||
-    typeof parsed.standards !== "object" ||
-    !parsed.standards ||
-    Array.isArray(parsed.standards) ||
-    !Array.isArray(parsed.preserve) ||
-    !Array.isArray(parsed.variants) ||
-    !Object.entries(parsed.standards).every(
-      ([year, src]) =>
-        /^\d{4}$/.test(year) &&
-        typeof src === "string" &&
-        new RegExp(`^logo/${year}/[a-f0-9]{40}\\.png$`).test(src),
-    ) ||
-    ![...parsed.preserve, ...parsed.variants].every(
-      (name) => typeof name === "string" && /^[a-f0-9]{40}\.png$/.test(name),
-    )
-  ) {
-    throw new Error("Logo 规则格式无效，请检查 scripts/data/logo-rules.json。");
-  }
-  return parsed;
-}
-
-/**
- * 计算 Logo 有效 BBox 在画布中的居中状态
- * 允许离散像素网格引起的 1px 奇偶差值 (diffX <= 1 && diffY <= 1 视为正中心)
- */
-export function evaluateBBoxCentering(
-  width: number,
-  height: number,
-  bbox: { minX: number; maxX: number; minY: number; maxY: number } | null,
-): { isCentered: boolean; centerTag: string } {
-  if (!bbox) return { isCentered: false, centerTag: "" };
-
-  const left = bbox.minX;
-  const right = width - 1 - bbox.maxX;
-  const top = bbox.minY;
-  const bottom = height - 1 - bbox.maxY;
-  const diffX = Math.abs(left - right);
-  const diffY = Math.abs(top - bottom);
-
-  if (diffX <= 1 && diffY <= 1) {
-    return { isCentered: true, centerTag: "🎯 **正中心**" };
-  }
-
-  const parts: string[] = [];
-  if (diffX > 1) {
-    const ox = Math.round(diffX / 2);
-    parts.push(left < right ? `偏左 ${ox}px` : `偏右 ${ox}px`);
-  }
-  if (diffY > 1) {
-    const oy = Math.round(diffY / 2);
-    parts.push(top < bottom ? `偏上 ${oy}px` : `偏下 ${oy}px`);
-  }
-  return { isCentered: false, centerTag: `*(${parts.join(", ")})*` };
 }
 
 /**
@@ -161,32 +92,33 @@ export function clusterWithCompleteLinkage(
 }
 
 /**
- * 扫描候选；展示与执行由调用方负责
+ * 扫描待审查白色 Logo 与已知变种候选
  */
 export function scanLogos(
   options: CleanLogoOptions,
-  projectRoot = process.cwd(),
+  rootOrPaths: string | WorkspacePaths = DEFAULT_PROJECT_ROOT,
 ): YearScanResult[] {
-  const baseLogoDir = path.resolve(projectRoot, "public/assets/logo");
-  const manifestDir = path.resolve(projectRoot, "src/manifest");
-  const rulesPath = path.resolve(projectRoot, "scripts/data/logo-rules.json");
+  const paths =
+    typeof rootOrPaths === "string"
+      ? resolveWorkspacePaths(rootOrPaths)
+      : rootOrPaths;
 
-  if (!fs.existsSync(baseLogoDir)) {
+  if (!fs.existsSync(paths.logoDir)) {
     throw new Error("未找到 public/assets/logo 目录，请先准备本地 Logo 素材。");
   }
 
-  const logoRules = loadLogoRules(rulesPath);
-  const manifestBannerMap = collectManifestLogoBanners(manifestDir);
+  const logoRules = loadLogoRules(paths.logoRulesFile);
+  const manifestBannerMap = collectManifestLogoBanners(paths.manifestDir);
   const preserveSet = new Set(logoRules.preserve);
   const variantsSet = new Set(logoRules.variants);
 
   const availableYears = fs
-    .readdirSync(baseLogoDir)
+    .readdirSync(paths.logoDir)
     .filter((y) => {
       try {
         return (
           /^\d{4}$/.test(y) &&
-          fs.statSync(path.join(baseLogoDir, y)).isDirectory()
+          fs.statSync(path.join(paths.logoDir, y)).isDirectory()
         );
       } catch {
         return false;
@@ -213,13 +145,13 @@ export function scanLogos(
   const scanResults: YearScanResult[] = [];
 
   for (const year of yearsToProcess) {
-    const yearDir = path.join(baseLogoDir, year);
+    const yearDir = path.join(paths.logoDir, year);
     const standardLogoSrc = logoRules.standards[year] ?? null;
     const standardFileName = standardLogoSrc
       ? path.basename(standardLogoSrc)
       : null;
     const standardFullPath = standardLogoSrc
-      ? path.resolve(projectRoot, "public/assets", standardLogoSrc)
+      ? path.resolve(paths.assetsDir, standardLogoSrc)
       : null;
 
     let standardAnalysis = null;
@@ -231,7 +163,7 @@ export function scanLogos(
         const stdBuf = fs.readFileSync(standardFullPath);
         standardAnalysis = analyzeLogoImage(stdBuf);
       } catch {
-        // 忽略
+        // 标杆损坏将在应用阶段拦截
       }
     }
 
@@ -244,7 +176,6 @@ export function scanLogos(
     const knownItems: CandidateLogoItem[] = [];
 
     for (const fileName of fileNames) {
-      // 已知变种仍需审查；只有免检项跳过。
       if (preserveSet.has(fileName)) {
         continue;
       }
@@ -289,7 +220,6 @@ export function scanLogos(
     }
 
     if (hasStandard && standardAnalysis) {
-      // ── 模式 A：已有标杆基准模式 ──
       const candidates: CandidateLogoItem[] = [];
       const comparisonItems = [...new Set([...knownItems, ...whiteItems])];
       for (const item of comparisonItems) {
@@ -331,15 +261,12 @@ export function scanLogos(
         candidates,
       });
     } else {
-      // ── 模式 B：新年份/无标杆冷启动聚类模式 ──
       const clusters = clusterWithCompleteLinkage(
         whiteItems.filter((item) => !item.knownVariant),
         0.8,
       );
-      // 仅保留成员数 >= 2 的相似组（单个独立 Logo 不存在重复变种，不予成组）
       const duplicateClusters = clusters.filter((c) => c.length > 1);
 
-      // 对每个群组排序：优先有效 BBox 正中心、有效面积大、有代表 Banner ID
       const clusterGroups: ClusterGroup[] = duplicateClusters.map((c, idx) => {
         c.sort((a, b) => {
           if (a.isCentered && !b.isCentered) return -1;
@@ -352,7 +279,6 @@ export function scanLogos(
           return a.fileName.localeCompare(b.fileName);
         });
 
-        // 计算组内所有成员与组内第 1 个元素的相似度
         const leader = c[0]!;
         for (const member of c) {
           if (member === leader) {
@@ -369,7 +295,6 @@ export function scanLogos(
         };
       });
 
-      // 组间排序：成员多的群组排在前面
       clusterGroups.sort((a, b) => b.members.length - a.members.length);
       const clusterMemberFiles = clusterGroups.flatMap((g) => g.members);
 

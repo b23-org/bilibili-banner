@@ -11,7 +11,7 @@
  *    picks up the custom response headers.
  */
 
-import { copyFileSync, readFileSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -55,6 +55,8 @@ writeFileSync(workspacePath, yaml, "utf8");
 const src = resolve(__dirname, "_headers");
 
 // Copy to public/ as requested
-const destPublic = resolve(root, "public", "_headers");
+const publicDir = resolve(root, "public");
+mkdirSync(publicDir, { recursive: true });
+const destPublic = resolve(publicDir, "_headers");
 copyFileSync(src, destPublic);
 console.log(`Copied cloudflare/_headers → public/_headers`);

@@ -2,10 +2,10 @@ import type {
   BannerSnapshot,
   LayersOfficial2021,
   RawBannerData,
-} from "../support/types";
+} from "./types";
 
 /**
- * 将从 API 返回的原始对象清洗转换为规范化的 BannerSnapshot
+ * 将 API 返回的原始对象清洗转换为规范化的 BannerSnapshot
  */
 export function transformRawBannerDataToSnapshot(
   rawData: RawBannerData,
@@ -26,8 +26,7 @@ export function transformRawBannerDataToSnapshot(
         typeof rawData.split_layer === "string"
           ? JSON.parse(rawData.split_layer)
           : rawData.split_layer;
-    } catch (_err: unknown) {
-      // 容错处理：split_layer 若为非合法 JSON 字符串则忽略图层
+    } catch {
       parsedLayerObject = undefined;
     }
 
@@ -36,7 +35,8 @@ export function transformRawBannerDataToSnapshot(
     }
     if (
       parsedLayerObject?.extensions &&
-      typeof parsedLayerObject.extensions === "object"
+      typeof parsedLayerObject.extensions === "object" &&
+      !Array.isArray(parsedLayerObject.extensions)
     ) {
       extensions = parsedLayerObject.extensions as Record<string, unknown>;
     }

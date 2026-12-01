@@ -1,4 +1,4 @@
-import type { LogoAnalysis } from "../grab/core/logo-matcher";
+import type { LogoAnalysis } from "../shared/logo-image";
 
 export interface CleanLogoOptions {
   port?: number;

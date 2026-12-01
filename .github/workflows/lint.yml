@@ -47,3 +47,9 @@ jobs:
 
       - name: Run Type Check
         run: pnpm typecheck
+
+      - name: Run Manifest Validation
+        run: pnpm check-data --manifest-only
+
+      - name: Run Unit Tests
+        run: pnpm test

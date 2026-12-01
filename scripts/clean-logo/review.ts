@@ -1,7 +1,16 @@
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import { writeJsonAtomic } from "../shared/files";
+import {
+  DEFAULT_PROJECT_ROOT,
+  resolveWorkspacePaths,
+  toProjectRelativePath,
+  type WorkspacePaths,
+} from "../shared/paths";
 import type { ReviewDecision, YearScanResult } from "./types";
+
+export { writeJsonAtomic };
 
 export function parseDecisions(value: unknown): ReviewDecision[] {
   if (!Array.isArray(value) || value.length > 10000) {
@@ -54,8 +63,8 @@ export function parseDecisions(value: unknown): ReviewDecision[] {
 }
 
 export function validateCandidates(
-  decisions: ReviewDecision[],
-  years: YearScanResult[],
+  decisions: readonly ReviewDecision[],
+  years: readonly YearScanResult[],
 ): void {
   const allowed = new Set(
     years.flatMap((year) =>
@@ -71,54 +80,51 @@ export function validateCandidates(
   }
 }
 
-/** 内容指纹覆盖规则、全部 Manifest 与 Logo，拒绝应用过期审查结果。 */
-export function reviewRevision(root: string): string {
+/**
+ * 内容指纹覆盖 Logo 规则、全部年度清单与本地 Logo 目录，用于拒绝过期审查草稿
+ */
+export function reviewRevision(
+  rootOrPaths: string | WorkspacePaths = DEFAULT_PROJECT_ROOT,
+): string {
+  const paths =
+    typeof rootOrPaths === "string"
+      ? resolveWorkspacePaths(rootOrPaths)
+      : rootOrPaths;
+
   const hash = createHash("sha256");
-  const visit = (relative: string, identity = relative): void => {
-    const absolute = path.join(root, relative);
+  const visit = (absolute: string): void => {
+    const identity = toProjectRelativePath(paths, absolute);
     if (!fs.existsSync(absolute)) {
       hash.update(JSON.stringify([identity, null]));
       return;
     }
     const stat = fs.lstatSync(absolute);
-    if (stat.isSymbolicLink())
-      throw new Error(`审查目录不支持符号链接：${relative}`);
+    if (stat.isSymbolicLink()) {
+      throw new Error(`审查目录不支持符号链接：${identity}`);
+    }
     if (stat.isDirectory()) {
-      for (const name of fs.readdirSync(absolute).sort())
-        visit(path.join(relative, name));
+      for (const name of fs.readdirSync(absolute).sort()) {
+        visit(path.join(absolute, name));
+      }
     } else {
       const content = fs.readFileSync(absolute);
       hash.update(JSON.stringify([identity, content.length]));
       hash.update(content);
     }
   };
-  // 仅读取新位置，沿用旧逻辑标识，避免目录迁移使未变化的人工草稿失效。
-  visit("scripts/data/logo-rules.json", "scripts/grab/data/logo-rules.json");
-  visit("src/manifest");
-  visit("public/assets/logo");
+
+  visit(paths.logoRulesFile);
+  visit(paths.manifestDir);
+  visit(paths.logoDir);
   return hash.digest("hex");
 }
 
-export function writeJsonAtomic(file: string, value: unknown): void {
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  const temporary = `${file}.${process.pid}.tmp`;
-  try {
-    fs.writeFileSync(temporary, `${JSON.stringify(value, null, 2)}\n`);
-    fs.renameSync(temporary, file);
-  } catch (error) {
-    try {
-      fs.rmSync(temporary, { force: true });
-    } catch {
-      /* 保留原始写入错误。 */
-    }
-    throw error;
-  }
-}
-
-/** 仅为没有人工决定的已知变种预选；显式 pending 也属于人工决定。 */
+/**
+ * 仅为没有人工决定的已知变种预选；显式 pending 也属于人工决定
+ */
 export function seedKnownVariantDecisions(
-  existing: ReviewDecision[],
-  years: YearScanResult[],
+  existing: readonly ReviewDecision[],
+  years: readonly YearScanResult[],
 ): ReviewDecision[] {
   const result = [...existing];
   const decided = new Set(
@@ -128,7 +134,6 @@ export function seedKnownVariantDecisions(
     if (!year.standardSrc || !year.standardDetails) continue;
     for (const item of year.candidates) {
       if (item.knownVariant && !decided.has(`${year.year}/${item.fileName}`)) {
-        // preserve/variants 是跨年份文件名规则，已有人工保留决定优先。
         if (
           existing.some(
             (decision) =>
@@ -136,8 +141,9 @@ export function seedKnownVariantDecisions(
               (decision.action === "preserve" ||
                 decision.action === "standard"),
           )
-        )
+        ) {
           continue;
+        }
         result.push({
           year: year.year,
           fileName: item.fileName,

@@ -1,81 +1,50 @@
 import fs from "node:fs";
-import path from "node:path";
+import { resolveWorkspacePaths } from "../shared/paths";
 import {
-  filterNewEntries,
+  DEFAULT_WRITE_LOCK_TIMEOUT_MS,
+  withWriteLock,
+} from "../shared/write-lock";
+import {
+  filterNewBundle,
   loadKnownAssetIndex,
   mergeIdenticalSnapshots,
-} from "./core/dedup";
-import { convertSnapshotToGrabEntries } from "./core/transform";
-import { downloadAllEntries, downloadLogos } from "./infra/downloader";
-import { fetchAllSnapshots } from "./infra/fetcher";
-import { syncManifestWithRefs } from "./infra/manifest";
-import { promoteAllToAssets } from "./infra/publisher";
-import { buildGrabConfig } from "./support/config";
-import { createTerminalReporter } from "./support/reporter";
+} from "./dedup";
+import { downloadBundlesToStaging } from "./download";
+import { fetchAllSnapshots } from "./fetch";
+import { publishStagedBundles } from "./publish";
+import { createTerminalReporter } from "./reporter";
+import { convertSnapshotToBundle, getShanghaiDateAndHour } from "./transform";
 import type {
-  BannerSnapshot,
   GrabConfig,
+  GrabConfigOverrides,
   GrabOptions,
   GrabResult,
-  Reporter,
-} from "./support/types";
+} from "./types";
 
-/**
- * 获取当前日期和小时（本地时间）
- */
-function getCurrentDateAndHour(): { date: string; hour: string } {
-  const now = new Date();
-  const year = now.getFullYear();
-  const month = String(now.getMonth() + 1).padStart(2, "0");
-  const day = String(now.getDate()).padStart(2, "0");
-  const hour = String(now.getHours()).padStart(2, "0");
+export const DEFAULT_GRAB_SETTINGS = {
+  FETCH_TIMEOUT_MS: 5000,
+  DOWNLOAD_TIMEOUT_MS: 10000,
+  DOWNLOAD_CONCURRENCY: 5,
+  USER_AGENT:
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:140.0) Gecko/20100101 Firefox/140.0",
+} as const;
+
+export function buildGrabConfig(overrides?: GrabConfigOverrides): GrabConfig {
+  const paths = overrides?.paths ?? resolveWorkspacePaths(overrides);
   return {
-    date: `${year}-${month}-${day}`,
-    hour,
+    paths,
+    fetchTimeoutMs:
+      overrides?.fetchTimeoutMs ?? DEFAULT_GRAB_SETTINGS.FETCH_TIMEOUT_MS,
+    downloadTimeoutMs:
+      overrides?.downloadTimeoutMs ?? DEFAULT_GRAB_SETTINGS.DOWNLOAD_TIMEOUT_MS,
+    downloadConcurrency:
+      overrides?.downloadConcurrency ??
+      DEFAULT_GRAB_SETTINGS.DOWNLOAD_CONCURRENCY,
+    lockTimeoutMs: overrides?.lockTimeoutMs ?? DEFAULT_WRITE_LOCK_TIMEOUT_MS,
+    userAgent: overrides?.userAgent ?? DEFAULT_GRAB_SETTINGS.USER_AGENT,
   };
 }
 
-/**
- * 检查并保存 Banner 快照中的 extensions 扩展字段至 .cache/extensions/
- */
-function inspectAndArchiveExtensions(
-  snapshots: readonly BannerSnapshot[],
-  config: GrabConfig,
-  report: Reporter,
-): void {
-  let hasCreatedDirectory = false;
-  const recordedKeys = new Set<string>();
-
-  for (const snapshot of snapshots) {
-    if (!snapshot.extensions || Object.keys(snapshot.extensions).length === 0) {
-      continue;
-    }
-
-    if (!hasCreatedDirectory) {
-      if (!fs.existsSync(config.extensionsDir)) {
-        fs.mkdirSync(config.extensionsDir, { recursive: true });
-      }
-      hasCreatedDirectory = true;
-    }
-
-    for (const [key, value] of Object.entries(snapshot.extensions)) {
-      recordedKeys.add(key);
-      const targetFilePath = path.join(config.extensionsDir, `${key}.json`);
-      fs.writeFileSync(targetFilePath, JSON.stringify(value, null, 2), "utf8");
-    }
-  }
-
-  if (recordedKeys.size > 0) {
-    report({
-      type: "extensions:detected",
-      keys: Array.from(recordedKeys),
-    });
-  }
-}
-
-/**
- * 组装空结果
- */
 function createEmptyGrabResult(skipped = 0): GrabResult {
   return {
     fetchedCount: 0,
@@ -83,94 +52,125 @@ function createEmptyGrabResult(skipped = 0): GrabResult {
     downloadedCount: 0,
     publishedCount: 0,
     skippedCount: skipped,
+    failedCount: 0,
   };
 }
 
 /**
- * 执行完整的 Banner 抓取流水线
+ * 执行完整的 Banner 自动化抓取与事务入库流水线
  */
 export async function executeGrabPipeline(
   options: GrabOptions,
 ): Promise<GrabResult> {
   const config = buildGrabConfig(options.config);
   const report = options.report ?? createTerminalReporter();
-  const { date, hour } = getCurrentDateAndHour();
+  const fetchImpl = options.fetchImpl ?? globalThis.fetch;
+  const { date, hour } = getShanghaiDateAndHour(options.now);
 
-  // 1. 基于全量 Manifest 与 logo-rules.json 实时投影构建纯内存去重索引
-  const assetIndex = loadKnownAssetIndex(config);
+  // 1. 构建索引前先短暂持写锁自动恢复上次可能中断的事务，确保去重基线干净一致
+  withWriteLock(config.paths, () => {}, config.lockTimeoutMs);
+  const assetIndex = options.force
+    ? new Set<string>()
+    : loadKnownAssetIndex(config.paths);
 
-  // 2. 网络抓取所有指定分区的 Banner 快照
-  const rawSnapshots = await fetchAllSnapshots(options.tids, config, report);
+  // 2. 串行请求所有目标分区的 Banner 快照
+  const rawSnapshots = await fetchAllSnapshots(
+    options.tids,
+    config,
+    report,
+    fetchImpl,
+  );
   if (rawSnapshots.length === 0) {
     const emptyResult = createEmptyGrabResult();
     report({ type: "pipeline:summary", result: emptyResult });
     return emptyResult;
   }
 
-  // 3. 跨分区相同 Banner 快照合并（纯函数）
+  // 3. 跨分区同款 Banner 合并 tids
   const uniqueSnapshots = mergeIdenticalSnapshots(rawSnapshots);
 
-  // 4. 检查扩展字段并持久化存档
-  inspectAndArchiveExtensions(uniqueSnapshots, config, report);
-
-  // 5. 模型转换：将快照映射为抓取条目列表（纯函数）
-  const allEntries = uniqueSnapshots.flatMap((snapshot) =>
-    convertSnapshotToGrabEntries(snapshot, date, hour),
+  // 4. 派生同源捆绑条目组（preview + official_2021）
+  const allBundles = uniqueSnapshots.map((snapshot) =>
+    convertSnapshotToBundle(snapshot, date, hour),
+  );
+  const totalDerivedEntries = allBundles.reduce(
+    (sum, bundle) => sum + bundle.entries.length,
+    0,
   );
 
-  // 6. 基于本地去重索引过滤出新条目（纯函数，--force 跳过）
-  const entriesToProcess = options.force
-    ? allEntries
-    : filterNewEntries(allEntries, assetIndex);
+  // 5. 锁外预筛尚未捕获的新条目
+  const bundlesToDownload = allBundles
+    .map((bundle) => filterNewBundle(bundle, assetIndex, options.force))
+    .filter((bundle): bundle is NonNullable<typeof bundle> => bundle !== null);
 
-  const skippedCount = allEntries.length - entriesToProcess.length;
+  const candidateEntryCount = bundlesToDownload.reduce(
+    (sum, bundle) => sum + bundle.entries.length,
+    0,
+  );
+  const initialSkippedCount = totalDerivedEntries - candidateEntryCount;
 
-  if (entriesToProcess.length === 0) {
+  if (bundlesToDownload.length === 0) {
     const skippedResult: GrabResult = {
       fetchedCount: uniqueSnapshots.length,
       newCount: 0,
       downloadedCount: 0,
       publishedCount: 0,
-      skippedCount,
+      skippedCount: initialSkippedCount,
+      failedCount: 0,
     };
     report({ type: "pipeline:summary", result: skippedResult });
     return skippedResult;
   }
 
-  // 7. 并发下载条目所需的全部静态资源至 .cache/staging
-  const stagedEntries = await downloadAllEntries(
-    entriesToProcess,
+  // 6. 独立临时目录并发下载资源与关联 Logo（按快照捆绑单元隔离失败）
+  const downloadBatch = await downloadBundlesToStaging(
+    bundlesToDownload,
     config,
+    options.force,
     report,
+    fetchImpl,
   );
 
-  // 7.1 下载并保存条目关联的 Logo 资源至对应年份目录（无交互纯自动化）
-  await downloadLogos(entriesToProcess, config, report);
+  try {
+    const downloadedEntryCount = downloadBatch.stagedBundles.reduce(
+      (sum, item) => sum + item.stagedEntries.length,
+      0,
+    );
 
-  // 在下载完成与发布之间打印分隔线
-  if (stagedEntries.length > 0) {
-    report({ type: "pipeline:stage-separator" });
+    let publishedCount = 0;
+    let lateSkippedCount = 0;
+
+    if (downloadBatch.stagedBundles.length > 0) {
+      report({ type: "pipeline:stage-separator" });
+      // 7. 持写锁复核判重并原子提交切片、Logo 与年度清单，同时留存含 extensions 的新快照
+      const published = publishStagedBundles(
+        date,
+        downloadBatch.stagedBundles,
+        downloadBatch.stagedLogos,
+        config,
+        options.force,
+        report,
+        options.transactionHooks,
+      );
+      publishedCount = published.publishedCount;
+      lateSkippedCount = published.lateSkippedCount;
+    }
+
+    const finalResult: GrabResult = {
+      fetchedCount: uniqueSnapshots.length,
+      newCount: candidateEntryCount - lateSkippedCount,
+      downloadedCount: downloadedEntryCount,
+      publishedCount,
+      skippedCount: initialSkippedCount + lateSkippedCount,
+      failedCount: downloadBatch.failedEntryCount,
+    };
+
+    report({ type: "pipeline:summary", result: finalResult });
+    return finalResult;
+  } finally {
+    await fs.promises.rm(downloadBatch.runStagingDir, {
+      recursive: true,
+      force: true,
+    });
   }
-
-  // 8. 将 staging 目录原子提升发布至 public/assets/
-  const publishedEntries = await promoteAllToAssets(
-    stagedEntries,
-    config,
-    report,
-  );
-
-  // 9. 将新发布的条目批量写入并排序 Manifest
-  const publishedRefs = publishedEntries.map((p) => p.entry.ref);
-  await syncManifestWithRefs(date, publishedRefs, config);
-
-  const finalResult: GrabResult = {
-    fetchedCount: uniqueSnapshots.length,
-    newCount: entriesToProcess.length,
-    downloadedCount: stagedEntries.length,
-    publishedCount: publishedEntries.length,
-    skippedCount,
-  };
-
-  report({ type: "pipeline:summary", result: finalResult });
-  return finalResult;
 }

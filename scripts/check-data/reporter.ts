@@ -1,4 +1,4 @@
-import type { CleanResult, StepResult } from "./core/types";
+import type { CleanResult, StepResult } from "./types";
 
 function duration(milliseconds: number): string {
   return `${milliseconds.toFixed(0)} ms`;
@@ -32,22 +32,22 @@ export function printClean(result: CleanResult): void {
     console.log(
       `ℹ️ 当前为只读模式，发现 ${result.foundDirectories.length} 个空目录：`,
     );
-    result.foundDirectories.forEach((path) => {
-      console.log(`- ${path}`);
-    });
+    for (const dir of result.foundDirectories) {
+      console.log(`- ${dir}`);
+    }
     console.log("提示：使用 pnpm check-data --clean 主动清理。");
     return;
   }
 
-  result.removedDirectories.forEach((path) => {
-    console.log(`- 已删除 ${path}`);
-  });
+  for (const dir of result.removedDirectories) {
+    console.log(`- 已删除 ${dir}`);
+  }
 
   if (result.errors.length > 0) {
     console.error(`❌ ${result.errors.length} 个空目录清理失败：`);
-    result.errors.forEach((error) => {
+    for (const error of result.errors) {
       console.error(`- ${error.path}: ${error.message}`);
-    });
+    }
   }
 
   console.log(
@@ -56,7 +56,7 @@ export function printClean(result: CleanResult): void {
 }
 
 export function printSummary(
-  results: StepResult[],
+  results: readonly StepResult[],
   cleanResult?: CleanResult,
 ): void {
   const validationIssueCount = results.reduce(
@@ -77,8 +77,8 @@ export function printSummary(
   }
 
   if (issueCount === 0) {
-    console.log("✅ check-date 检查通过");
+    console.log("✅ check-data 检查通过");
   } else {
-    console.error(`❌ check-date 检查失败，共发现 ${issueCount} 个问题`);
+    console.error(`❌ check-data 检查失败，共发现 ${issueCount} 个问题`);
   }
 }

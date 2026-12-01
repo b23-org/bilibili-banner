@@ -1,17 +1,51 @@
+import { getRegionDisplayName } from "./regions";
+import { resolveCdnResource } from "./resource";
 import type {
   BannerConfig,
   BannerRef,
+  BannerSnapshot,
   BannerTag,
+  GrabEntry,
   Official2021Config,
+  ResolvedResource,
   SimpleImageConfig,
-} from "../../../src/types";
-import type { BannerSnapshot, GrabEntry } from "../support/types";
-import { extractFileNameFromUrl } from "../support/url";
-import { getRegionDisplayName } from "./regions";
+  SnapshotBundle,
+} from "./types";
+
+const SHANGHAI_FORMATTER = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "Asia/Shanghai",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+  hour: "2-digit",
+  hourCycle: "h23",
+});
 
 /**
- * 组装 Banner 目录名称
- * 格式示例：2026-10-02-h23-t0 或 2026-10-02-h23-t0-preview
+ * 固定按东八区（`Asia/Shanghai`）计算采集日期与整点小时，消除宿主机或 CI 容器时区漂移
+ */
+export function getShanghaiDateAndHour(now = new Date()): {
+  date: string;
+  hour: string;
+} {
+  const parts = SHANGHAI_FORMATTER.formatToParts(now);
+  const lookup = (type: Intl.DateTimeFormatPartTypes) =>
+    parts.find((part) => part.type === type)?.value ?? "";
+
+  const year = lookup("year");
+  const month = lookup("month");
+  const day = lookup("day");
+  const rawHour = lookup("hour");
+  const hour = rawHour === "24" ? "00" : rawHour.padStart(2, "0");
+
+  return {
+    date: `${year}-${month}-${day}`,
+    hour,
+  };
+}
+
+/**
+ * 组装 Banner 目录与唯一标识符名称
  */
 export function composeBannerDirName(
   date: string,
@@ -24,7 +58,7 @@ export function composeBannerDirName(
 }
 
 /**
- * 根据 Banner 配置项推导对应的分类标签（如 split-layer, video, img）
+ * 根据 BannerConfig 推导分类标签
  */
 export function inferBannerTags(config: BannerConfig): BannerTag[] {
   switch (config.type) {
@@ -35,10 +69,8 @@ export function inferBannerTags(config: BannerConfig): BannerTag[] {
       if (layers.length > 1) {
         return ["split-layer"];
       }
-
       if (layers.length === 1) {
-        const resources = layers[0].resources ?? [];
-
+        const resources = layers[0]!.resources ?? [];
         const hasVideo = resources.some(
           (res: { src?: string }) =>
             res.src?.endsWith(".webm") || res.src?.endsWith(".mp4"),
@@ -61,20 +93,17 @@ export function inferBannerTags(config: BannerConfig): BannerTag[] {
 }
 
 /**
- * 将 BannerSnapshot 纯数据转换为一条或多条 GrabEntry
- * 当快照包含 layers 图层数据时，会同时派生出一个 preview 预览项和一个 split-layer 动画项
- * 纯函数，不进行任何文件或网络 I/O
+ * 将单个 BannerSnapshot 转换为成对绑定的 SnapshotBundle（预览项 + 动画项共用同一解析资源）
  */
-export function convertSnapshotToGrabEntries(
+export function convertSnapshotToBundle(
   snapshot: BannerSnapshot,
   date: string,
   hour: string,
-): GrabEntry[] {
+): SnapshotBundle {
   const entries: GrabEntry[] = [];
-  const [year] = date.split("-");
+  const year = date.slice(0, 4);
   const hasLayers = snapshot.layers.length > 0;
 
-  // 使用当前快照所含分区列表中最小的 tid 作为目录名称标识
   const primaryTid = snapshot.tids[0] ?? 0;
   const displayName = snapshot.name || getRegionDisplayName(primaryTid);
 
@@ -83,33 +112,27 @@ export function convertSnapshotToGrabEntries(
     ? composeBannerDirName(date, hour, primaryTid, "preview")
     : primaryDirName;
 
-  // 提取 Logo 信息（统一按年份独立管理）
-  const logoFileName = snapshot.logo
-    ? extractFileNameFromUrl(snapshot.logo)
-    : "";
-  const logoInfo =
-    snapshot.logo && logoFileName
-      ? {
-          url: snapshot.logo,
-          year,
-          fileName: logoFileName,
-        }
-      : undefined;
+  const resolvedLogo = resolveCdnResource(snapshot.logo);
+  const logo = resolvedLogo
+    ? {
+        resource: resolvedLogo,
+        year,
+      }
+    : undefined;
 
-  // 1. 构造 simple-image (预览单图) 实体
-  if (snapshot.preview) {
-    const previewUrls: string[] = [snapshot.preview];
-
+  // 1. 派生预览单图条目（simple-image）
+  const resolvedPreview = resolveCdnResource(snapshot.preview);
+  if (resolvedPreview) {
     const simpleConfig: SimpleImageConfig = {
       type: "simple-image",
       layer: {
-        src: `${previewDirName}/${extractFileNameFromUrl(snapshot.preview)}`,
+        src: `${previewDirName}/${resolvedPreview.fileName}`,
       },
     };
 
-    if (logoInfo) {
+    if (logo) {
       simpleConfig.logo = {
-        src: `logo/${year}/${logoInfo.fileName}`,
+        src: `logo/${year}/${logo.resource.fileName}`,
       };
     }
     if (snapshot.link?.trim()) {
@@ -129,32 +152,31 @@ export function convertSnapshotToGrabEntries(
       dirName: previewDirName,
       ref: simpleRef,
       config: simpleConfig,
-      resourceUrls: previewUrls,
-      logoInfo,
+      resources: [resolvedPreview],
+      logo,
     });
   }
 
-  // 2. 构造 official_2021 (多图层动画) 实体
+  // 2. 派生多图层动画条目（official_2021）
   if (hasLayers) {
-    const layerUrls: string[] = [];
-    for (const layer of snapshot.layers) {
-      for (const res of layer.resources ?? []) {
-        if (res.src) {
-          layerUrls.push(res.src);
-        }
-      }
-    }
-
-    const layerBasePath = primaryDirName;
+    const layerResources: ResolvedResource[] = [];
 
     const resolvedLayers = snapshot.layers.map((layer) => ({
       ...layer,
-      resources: layer.resources?.map((res) => ({
-        ...res,
-        src: res.src
-          ? `${layerBasePath}/${extractFileNameFromUrl(res.src)}`
-          : "",
-      })),
+      resources: layer.resources?.map((res) => {
+        const resolved = resolveCdnResource(res.src);
+        if (resolved) {
+          layerResources.push(resolved);
+          return {
+            ...res,
+            src: `${primaryDirName}/${resolved.fileName}`,
+          };
+        }
+        return {
+          ...res,
+          src: "",
+        };
+      }),
     }));
 
     const splitLayerConfig: Official2021Config = {
@@ -162,9 +184,9 @@ export function convertSnapshotToGrabEntries(
       layers: resolvedLayers,
     };
 
-    if (logoInfo) {
+    if (logo) {
       splitLayerConfig.logo = {
-        src: `logo/${year}/${logoInfo.fileName}`,
+        src: `logo/${year}/${logo.resource.fileName}`,
       };
     }
     if (snapshot.link?.trim()) {
@@ -184,10 +206,25 @@ export function convertSnapshotToGrabEntries(
       dirName: primaryDirName,
       ref: splitLayerRef,
       config: splitLayerConfig,
-      resourceUrls: layerUrls,
-      logoInfo,
+      resources: layerResources,
+      logo,
     });
   }
 
-  return entries;
+  return {
+    primaryBannerId: primaryDirName,
+    snapshot,
+    entries,
+  };
+}
+
+/**
+ * 便捷函数：直接将快照转换为待处理条目数组
+ */
+export function convertSnapshotToGrabEntries(
+  snapshot: BannerSnapshot,
+  date: string,
+  hour: string,
+): GrabEntry[] {
+  return [...convertSnapshotToBundle(snapshot, date, hour).entries];
 }

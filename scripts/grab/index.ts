@@ -16,7 +16,10 @@ async function runMain(): Promise<void> {
     }
     case "success": {
       try {
-        await executeGrabPipeline(parseResult.options);
+        const result = await executeGrabPipeline(parseResult.options);
+        if (result.failedCount > 0) {
+          process.exitCode = 1;
+        }
       } catch (error: unknown) {
         console.error(
           "\n❌ 抓取流程异常终止:",
