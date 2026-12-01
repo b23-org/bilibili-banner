@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import Ajv, { type ErrorObject } from "ajv";
 import * as TJS from "ts-json-schema-generator";
@@ -48,6 +48,32 @@ function describeOwner(
   return `${manifestFile}:${refId}${semantic}`;
 }
 
+const validatorCache = new Map<string, ReturnType<Ajv["compile"]>>();
+
+function getBannerEntryValidator(
+  typesPath: string,
+  tsconfigPath: string,
+): ReturnType<Ajv["compile"]> {
+  const mtimeMs = statSync(typesPath).mtimeMs;
+  const cacheKey = `${typesPath}\0${tsconfigPath}\0${mtimeMs}`;
+  const cached = validatorCache.get(cacheKey);
+  if (cached) return cached;
+
+  const generator = TJS.createGenerator({
+    path: typesPath,
+    tsconfig: tsconfigPath,
+    expose: "all",
+    topRef: true,
+    jsDoc: "extended",
+    sortProps: true,
+    skipTypeCheck: true,
+  });
+  const schema = generator.createSchema("BannerEntry");
+  const validate = new Ajv({ allErrors: true, strict: false }).compile(schema);
+  validatorCache.set(cacheKey, validate);
+  return validate;
+}
+
 /**
  * 校验全部年度清单的 JSON Schema 与纯元数据语义契约（不访问本地 `public/assets`）
  */
@@ -86,16 +112,7 @@ export function validateManifests(paths: WorkspacePaths): {
       ? path.join(paths.root, "tsconfig.json")
       : path.join(DEFAULT_PROJECT_ROOT, "tsconfig.json");
 
-    const generator = TJS.createGenerator({
-      path: typesPath,
-      tsconfig: tsconfigPath,
-      expose: "all",
-      topRef: true,
-      jsDoc: "extended",
-      sortProps: true,
-    });
-    const schema = generator.createSchema("BannerEntry");
-    validate = new Ajv({ allErrors: true, strict: false }).compile(schema);
+    validate = getBannerEntryValidator(typesPath, tsconfigPath);
   } catch (error) {
     issues.push({
       kind: "schema-generation-failed",
