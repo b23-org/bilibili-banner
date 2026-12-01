@@ -10,6 +10,7 @@ import {
 } from "./asset-path";
 
 export interface BannerPathInfo {
+  readonly date: string;
   readonly hour: number;
   readonly tid: number;
   readonly isPreview: boolean;
@@ -45,26 +46,46 @@ export interface CollectedAssetRef {
   readonly owners: readonly AssetReferenceOwner[];
 }
 
+const BANNER_ID_PATTERN = /^(\d{4}-\d{2}-\d{2})-h(\d+)-t(\d+)/;
+
+function compareLexicographical(a: string, b: string): number {
+  if (a === b) return 0;
+  return a < b ? -1 : 1;
+}
+
+function compareHourTidAndId(
+  aInfo: BannerPathInfo,
+  aId: string,
+  bInfo: BannerPathInfo,
+  bId: string,
+): number {
+  if (aInfo.hour !== bInfo.hour) return aInfo.hour - bInfo.hour;
+  if (aInfo.tid !== bInfo.tid) return aInfo.tid - bInfo.tid;
+  return compareLexicographical(aId, bId);
+}
+
 /**
- * 从 ref.id 中解析小时、主分区及是否为预览的元数据
+ * 从 ref.id 中解析日期、小时、主分区及是否为预览的元数据（不使用 entry.date 回退）
  */
 export function extractBannerPathInfo(id: string): BannerPathInfo {
-  const match = id.match(/-h(\d+)-t(\d+)(?:-(preview))?/);
+  const match = id.match(BANNER_ID_PATTERN);
   if (!match) {
-    return { hour: 0, tid: 0, isPreview: false };
+    throw new Error(`无效的 Banner ID 格式，无法解析排序字段: ${id}`);
   }
   return {
-    hour: Number.parseInt(match[1]!, 10),
-    tid: Number.parseInt(match[2]!, 10),
-    isPreview: Boolean(match[3]),
+    date: match[1]!,
+    hour: Number.parseInt(match[2]!, 10),
+    tid: Number.parseInt(match[3]!, 10),
+    isPreview: id.endsWith("-preview"),
   };
 }
 
 /**
  * 对同一 BannerEntry 下的 refs 数组严格排序：
  * 1. 预览版本（`-preview`）强制排在索引 0
- * 2. 主分区 tid 升序
- * 3. 抓取小时 hour 升序
+ * 2. 小时 hour 升序
+ * 3. 主分区 tid 数值升序
+ * 4. bannerId 字典序升序
  */
 export function sortBannerRefs(refs: readonly BannerRef[]): BannerRef[] {
   return [...refs].sort((a, b) => {
@@ -74,28 +95,41 @@ export function sortBannerRefs(refs: readonly BannerRef[]): BannerRef[] {
     if (aInfo.isPreview !== bInfo.isPreview) {
       return aInfo.isPreview ? -1 : 1;
     }
-    if (aInfo.tid !== bInfo.tid) return aInfo.tid - bInfo.tid;
-    if (aInfo.hour !== bInfo.hour) return aInfo.hour - bInfo.hour;
-    return 0;
+    return compareHourTidAndId(aInfo, a.id, bInfo, b.id);
   });
 }
 
 /**
- * 对年度清单中的所有 BannerEntry 排序：先按日期升序，再按首个 ref 的 tid 与 hour 升序
+ * 对年度清单中的所有 BannerEntry 排序：
+ * 仅依据 refs[0].id 解析出的日期升序 → hour 升序 → tid 数值升序 → bannerId 字典序升序
  */
 export function compareBannerEntries(a: BannerEntry, b: BannerEntry): number {
-  if (a.date !== b.date) {
-    return a.date.localeCompare(b.date);
-  }
   const aRef = a.refs?.[0];
   const bRef = b.refs?.[0];
-  if (!aRef || !bRef) return 0;
+  if (!aRef || !bRef) {
+    if (!aRef && !bRef) return 0;
+    return aRef ? 1 : -1;
+  }
 
   const aInfo = extractBannerPathInfo(aRef.id);
   const bInfo = extractBannerPathInfo(bRef.id);
-  if (aInfo.tid !== bInfo.tid) return aInfo.tid - bInfo.tid;
-  if (aInfo.hour !== bInfo.hour) return aInfo.hour - bInfo.hour;
-  return aRef.id.localeCompare(bRef.id);
+  const dateDiff = compareLexicographical(aInfo.date, bInfo.date);
+  if (dateDiff !== 0) return dateDiff;
+  return compareHourTidAndId(aInfo, aRef.id, bInfo, bRef.id);
+}
+
+/**
+ * 对完整年度清单执行全量规范化排序（先排每个条目的 refs 内部顺序，再排条目间顺序）
+ */
+export function sortManifestEntries(
+  entries: readonly BannerEntry[],
+): BannerEntry[] {
+  return entries
+    .map((entry) => ({
+      ...entry,
+      refs: sortBannerRefs(entry.refs || []),
+    }))
+    .sort(compareBannerEntries);
 }
 
 /**
@@ -142,8 +176,7 @@ export function mergeRefsIntoEntries(
     }
   }
 
-  entries.sort(compareBannerEntries);
-  return entries;
+  return sortManifestEntries(entries);
 }
 
 /**

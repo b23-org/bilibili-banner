@@ -5,8 +5,22 @@ import { afterEach, describe, expect, it } from "vitest";
 import { executeGrabPipeline } from "../scripts/grab/pipeline";
 import { createSilentReporter } from "../scripts/grab/reporter";
 import { getShanghaiDateAndHour } from "../scripts/grab/transform";
-import type { GrabEvent, RawBannerData } from "../scripts/grab/types";
+import type {
+  BannerEntry,
+  BannerRef,
+  GrabEvent,
+  RawBannerData,
+} from "../scripts/grab/types";
 import { formatJsonWithBiome } from "../scripts/shared/files";
+import {
+  compareBannerEntries,
+  extractBannerPathInfo,
+  mergeRefsIntoEntries,
+  readAllManifests,
+  sortBannerRefs,
+  sortManifestEntries,
+} from "../scripts/shared/manifest";
+import { resolveWorkspacePaths } from "../scripts/shared/paths";
 
 const tempRoots: string[] = [];
 
@@ -394,5 +408,100 @@ describe("grab 采集流水线核心契约", () => {
     });
     expect(secondRun.skippedCount).toBe(2);
     expect(fs.readdirSync(extDir)).toEqual(["2026-12-01-h16-t1008.json"]);
+  });
+
+  it("Manifest 排序：条目间严格按 refs[0].id 的 日期→小时→tid→id 排序（不使用 entry.date 回退），条目内 -preview 置顶且按 小时→tid→id 排序", () => {
+    const makeRef = (id: string): BannerRef => ({
+      name: id,
+      id,
+      tags: ["img"],
+      tid: [0],
+      config: {
+        type: "simple-image",
+        layer: { src: `${id}/a.png` },
+      },
+    });
+    const makeEntry = (entryDate: string, ids: string[]): BannerEntry => ({
+      date: entryDate,
+      refs: ids.map(makeRef),
+    });
+
+    // 1. 验证条目间仅以 refs[0].id 中的日期为准，不使用 entry.date 回退
+    const entryLaterDateInField = makeEntry("2026-12-05", [
+      "2026-12-01-h12-t1003",
+    ]);
+    const entryEarlierDateInField = makeEntry("2026-12-01", [
+      "2026-12-02-h00-t0",
+    ]);
+    expect(
+      compareBannerEntries(entryLaterDateInField, entryEarlierDateInField),
+    ).toBeLessThan(0);
+
+    // 2. 无效 id 必须直接报错，不得回退到 entry.date
+    expect(() => extractBannerPathInfo("invalid-banner-id")).toThrow(
+      "无效的 Banner ID 格式",
+    );
+
+    // 3. 条目间按 日期 → hour → tid(数值) → id 字典序升序
+    const unsortedEntries = [
+      makeEntry("2026-12-01", ["2026-12-01-h12-t1010"]),
+      makeEntry("2026-12-01", ["2026-12-01-h01-t129"]),
+      makeEntry("2026-12-01", ["2026-12-01-h01-t13-n2"]),
+      makeEntry("2026-12-01", ["2026-12-01-h01-t13-n1"]),
+      makeEntry("2026-12-01", ["2026-12-01-h01-t5"]),
+      makeEntry("2026-12-01", ["2026-12-01-h00-t1005"]),
+      makeEntry("2026-11-30", ["2026-11-30-h23-t0"]),
+    ];
+    const sortedIds = sortManifestEntries(unsortedEntries).map(
+      (e) => e.refs[0]!.id,
+    );
+    expect(sortedIds).toEqual([
+      "2026-11-30-h23-t0",
+      "2026-12-01-h00-t1005",
+      "2026-12-01-h01-t5",
+      "2026-12-01-h01-t13-n1",
+      "2026-12-01-h01-t13-n2",
+      "2026-12-01-h01-t129",
+      "2026-12-01-h12-t1010",
+    ]);
+
+    // 4. refs 内部：-preview 固定位于 refs[0]，其余按 hour → tid(数值) → id 字典序升序
+    const innerSorted = sortBannerRefs([
+      makeRef("2026-12-01-h12-t1"),
+      makeRef("2026-12-01-h01-t129"),
+      makeRef("2026-12-01-h01-t5-b"),
+      makeRef("2026-12-01-h01-t5-a"),
+      makeRef("2026-12-01-h23-t1008-preview"),
+    ]).map((r) => r.id);
+    expect(innerSorted).toEqual([
+      "2026-12-01-h23-t1008-preview",
+      "2026-12-01-h01-t5-a",
+      "2026-12-01-h01-t5-b",
+      "2026-12-01-h01-t129",
+      "2026-12-01-h12-t1",
+    ]);
+
+    // 5. mergeRefsIntoEntries 增量合并后符合相同顺序
+    const merged = mergeRefsIntoEntries(
+      [makeEntry("2026-12-01", ["2026-12-01-h12-t1003"])],
+      "2026-12-01",
+      [
+        makeRef("2026-12-01-h00-t1005"),
+        makeRef("2026-12-01-h12-t1003-preview"),
+      ],
+    );
+    expect(merged.map((e) => e.refs.map((r) => r.id))).toEqual([
+      ["2026-12-01-h00-t1005"],
+      ["2026-12-01-h12-t1003-preview", "2026-12-01-h12-t1003"],
+    ]);
+
+    // 6. 验证仓库中全部历史 Manifest 均已严格符合排序规范
+    const manifests = readAllManifests(resolveWorkspacePaths().manifestDir);
+    for (const { entries } of manifests) {
+      const normalized = sortManifestEntries(entries);
+      expect(entries.map((e) => e.refs.map((r) => r.id))).toEqual(
+        normalized.map((e) => e.refs.map((r) => r.id)),
+      );
+    }
   });
 });

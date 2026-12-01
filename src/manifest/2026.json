@@ -2382,6 +2382,27 @@
     "date": "2026-07-30",
     "refs": [
       {
+        "name": "BILIBILI深潜计划",
+        "id": "2026-07-30-h10-t1010",
+        "tags": ["img"],
+        "tid": [1010],
+        "config": {
+          "type": "simple-image",
+          "layer": {
+            "src": "2026-07-30-h10-t1010/3fd41522963bb61fb680638aae9722a2b3c0f833.png"
+          },
+          "logo": {
+            "src": "logo/2026/3400be774a8901b0704627c9bcd8d5caf838e512.png"
+          },
+          "link": "https://www.bilibili.com/blackboard/era/fRZPozg92eCKVc8c.html?spm_id_from=333.337.0.0&spm_id_from=333.1368.0.0"
+        }
+      }
+    ]
+  },
+  {
+    "date": "2026-07-30",
+    "refs": [
+      {
         "name": "蛛联B合！蜘蛛侠B站独家企划",
         "id": "2026-07-30-h12-t1001",
         "tags": ["img"],
@@ -2416,27 +2437,6 @@
             "src": "logo/2026/cc7076d2639f877181621311ded1d425d29a89bd.png"
           },
           "link": "https://www.bilibili.com/festival/zzz2026birthday"
-        }
-      }
-    ]
-  },
-  {
-    "date": "2026-07-30",
-    "refs": [
-      {
-        "name": "BILIBILI深潜计划",
-        "id": "2026-07-30-h10-t1010",
-        "tags": ["img"],
-        "tid": [1010],
-        "config": {
-          "type": "simple-image",
-          "layer": {
-            "src": "2026-07-30-h10-t1010/3fd41522963bb61fb680638aae9722a2b3c0f833.png"
-          },
-          "logo": {
-            "src": "logo/2026/3400be774a8901b0704627c9bcd8d5caf838e512.png"
-          },
-          "link": "https://www.bilibili.com/blackboard/era/fRZPozg92eCKVc8c.html?spm_id_from=333.337.0.0&spm_id_from=333.1368.0.0"
         }
       }
     ]
@@ -2529,27 +2529,6 @@
     "date": "2026-08-05",
     "refs": [
       {
-        "name": "三角洲行动烽火职业联赛",
-        "id": "2026-08-05-h16-t1008",
-        "tags": ["img"],
-        "tid": [1008],
-        "config": {
-          "type": "simple-image",
-          "layer": {
-            "src": "2026-08-05-h16-t1008/5c75afecdcade6661cd820f350be600c56351aa7.jpg"
-          },
-          "logo": {
-            "src": "logo/2026/cc7076d2639f877181621311ded1d425d29a89bd.png"
-          },
-          "link": "https://live.bilibili.com/1921272912"
-        }
-      }
-    ]
-  },
-  {
-    "date": "2026-08-05",
-    "refs": [
-      {
         "name": "医万种可能",
         "id": "2026-08-05-h14-t1026",
         "tags": ["img"],
@@ -2563,6 +2542,27 @@
             "src": "logo/2026/88978bde7b50f9acfd71f78c554ad8a1dc98e0a5.png"
           },
           "link": "https://www.bilibili.com/blackboard/era/2026yishijie819H5.html?auto_media_playback=1"
+        }
+      }
+    ]
+  },
+  {
+    "date": "2026-08-05",
+    "refs": [
+      {
+        "name": "三角洲行动烽火职业联赛",
+        "id": "2026-08-05-h16-t1008",
+        "tags": ["img"],
+        "tid": [1008],
+        "config": {
+          "type": "simple-image",
+          "layer": {
+            "src": "2026-08-05-h16-t1008/5c75afecdcade6661cd820f350be600c56351aa7.jpg"
+          },
+          "logo": {
+            "src": "logo/2026/cc7076d2639f877181621311ded1d425d29a89bd.png"
+          },
+          "link": "https://live.bilibili.com/1921272912"
         }
       }
     ]
@@ -3334,27 +3334,6 @@
     "date": "2026-08-28",
     "refs": [
       {
-        "name": "山野听风",
-        "id": "2026-08-28-h18-t1003",
-        "tags": ["img"],
-        "tid": [1003],
-        "config": {
-          "type": "simple-image",
-          "layer": {
-            "src": "2026-08-28-h18-t1003/c7b62a8089e8411c3c7a0a96e9bd89e7023d1284.jpg"
-          },
-          "logo": {
-            "src": "logo/2026/cc7076d2639f877181621311ded1d425d29a89bd.png"
-          },
-          "link": "https://www.bilibili.com/video/BV1TTtw6sECN"
-        }
-      }
-    ]
-  },
-  {
-    "date": "2026-08-28",
-    "refs": [
-      {
         "name": "VCTCN最伟大的转会",
         "id": "2026-08-28-h16-t1008",
         "tags": ["img"],
@@ -3368,6 +3347,27 @@
             "src": "logo/2026/cc7076d2639f877181621311ded1d425d29a89bd.png"
           },
           "link": "https://www.bilibili.com/video/BV1Wt4f63EeD"
+        }
+      }
+    ]
+  },
+  {
+    "date": "2026-08-28",
+    "refs": [
+      {
+        "name": "山野听风",
+        "id": "2026-08-28-h18-t1003",
+        "tags": ["img"],
+        "tid": [1003],
+        "config": {
+          "type": "simple-image",
+          "layer": {
+            "src": "2026-08-28-h18-t1003/c7b62a8089e8411c3c7a0a96e9bd89e7023d1284.jpg"
+          },
+          "logo": {
+            "src": "logo/2026/cc7076d2639f877181621311ded1d425d29a89bd.png"
+          },
+          "link": "https://www.bilibili.com/video/BV1TTtw6sECN"
         }
       }
     ]
@@ -3502,27 +3502,6 @@
     "date": "2026-09-07",
     "refs": [
       {
-        "name": "2026哔需奏乐",
-        "id": "2026-09-07-h12-t1003",
-        "tags": ["img"],
-        "tid": [1003],
-        "config": {
-          "type": "simple-image",
-          "layer": {
-            "src": "2026-09-07-h12-t1003/ffbd326a528294407eecbe9b2b1b9eb1761c8971.png"
-          },
-          "logo": {
-            "src": "logo/2026/cc7076d2639f877181621311ded1d425d29a89bd.png"
-          },
-          "link": "https://www.bilibili.com/blackboard/era/b8mMiqoQcx4cXSPz.html"
-        }
-      }
-    ]
-  },
-  {
-    "date": "2026-09-07",
-    "refs": [
-      {
         "name": "开学季征稿活动",
         "id": "2026-09-07-h00-t1010",
         "tags": ["img"],
@@ -3541,22 +3520,22 @@
     ]
   },
   {
-    "date": "2026-09-10",
+    "date": "2026-09-07",
     "refs": [
       {
-        "name": "CAPS名人堂纪录片",
-        "id": "2026-09-10-h23-t1008",
+        "name": "2026哔需奏乐",
+        "id": "2026-09-07-h12-t1003",
         "tags": ["img"],
-        "tid": [1008],
+        "tid": [1003],
         "config": {
           "type": "simple-image",
           "layer": {
-            "src": "2026-09-10-h23-t1008/450325d38f0c075acbb4d7b0e8e6a462d091ccd1.jpg"
+            "src": "2026-09-07-h12-t1003/ffbd326a528294407eecbe9b2b1b9eb1761c8971.png"
           },
           "logo": {
             "src": "logo/2026/cc7076d2639f877181621311ded1d425d29a89bd.png"
           },
-          "link": "https://www.bilibili.com/video/BV1uuYt62EwY"
+          "link": "https://www.bilibili.com/blackboard/era/b8mMiqoQcx4cXSPz.html"
         }
       }
     ]
@@ -3583,22 +3562,22 @@
     ]
   },
   {
-    "date": "2026-09-11",
+    "date": "2026-09-10",
     "refs": [
       {
-        "name": "彩虹六号超6杯投票",
-        "id": "2026-09-11-h15-t1008",
+        "name": "CAPS名人堂纪录片",
+        "id": "2026-09-10-h23-t1008",
         "tags": ["img"],
         "tid": [1008],
         "config": {
           "type": "simple-image",
           "layer": {
-            "src": "2026-09-11-h15-t1008/1493b216b6862dd281a8be5215c32d78c4be9078.png"
+            "src": "2026-09-10-h23-t1008/450325d38f0c075acbb4d7b0e8e6a462d091ccd1.jpg"
           },
           "logo": {
             "src": "logo/2026/cc7076d2639f877181621311ded1d425d29a89bd.png"
           },
-          "link": "https://www.bilibili.com/blackboard/era/pHbEKmaedCMfTx3p.html"
+          "link": "https://www.bilibili.com/video/BV1uuYt62EwY"
         }
       }
     ]
@@ -3620,6 +3599,27 @@
             "src": "logo/2026/cc7076d2639f877181621311ded1d425d29a89bd.png"
           },
           "link": "https://www.bilibili.com/blackboard/era/CkpexWz1YXF0xLzR.html"
+        }
+      }
+    ]
+  },
+  {
+    "date": "2026-09-11",
+    "refs": [
+      {
+        "name": "彩虹六号超6杯投票",
+        "id": "2026-09-11-h15-t1008",
+        "tags": ["img"],
+        "tid": [1008],
+        "config": {
+          "type": "simple-image",
+          "layer": {
+            "src": "2026-09-11-h15-t1008/1493b216b6862dd281a8be5215c32d78c4be9078.png"
+          },
+          "logo": {
+            "src": "logo/2026/cc7076d2639f877181621311ded1d425d29a89bd.png"
+          },
+          "link": "https://www.bilibili.com/blackboard/era/pHbEKmaedCMfTx3p.html"
         }
       }
     ]
