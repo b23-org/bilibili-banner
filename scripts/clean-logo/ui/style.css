@@ -32,12 +32,12 @@ select {
 button {
   cursor: pointer;
 }
-button:hover:not(:disabled) {
-  border-color: var(--blue);
-}
 button:disabled {
   opacity: 0.5;
   cursor: not-allowed;
+}
+button:hover:not(:disabled) {
+  border-color: var(--blue);
 }
 :focus-visible {
   outline: 3px solid var(--blue);

@@ -130,7 +130,7 @@ function showLocalShareModal(
     fontSize: "14px",
     lineHeight: "16px",
   });
-  saveText.innerText = "保存至本地";
+  saveText.textContent = "保存至本地";
 
   saveBtn.appendChild(saveSvg);
   saveBtn.appendChild(saveText);

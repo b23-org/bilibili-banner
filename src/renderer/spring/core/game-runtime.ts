@@ -161,8 +161,7 @@ export class KeyboardInput {
     private readonly element: HTMLElement,
     runtime: SpringGameRuntime,
   ) {
-    this.element.tabIndex =
-      this.element.tabIndex >= 0 ? this.element.tabIndex : 0;
+    this.element.tabIndex = Math.max(this.element.tabIndex, 0);
     this.element.style.outline = "none";
 
     runtime.scope.listen(

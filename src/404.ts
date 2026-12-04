@@ -4,7 +4,7 @@ class MessageBox {
   show(message: string, duration = 3000) {
     const box = document.createElement("div");
     box.className = "error-message-box";
-    box.innerText = message;
+    box.textContent = message;
 
     Object.assign(box.style, {
       position: "fixed",
