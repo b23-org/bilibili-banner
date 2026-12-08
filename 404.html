@@ -108,6 +108,10 @@
         display: none;
       }
 
+      img[data-asset-src]:not([src]) {
+        visibility: hidden;
+      }
+
       @media screen and (max-width: 500px) {
         body {
           width: 100%;
@@ -145,7 +149,7 @@
   <body>
     <div class="error-panel">
       <img
-        src="/assets/404/very_sorry.png"
+        data-asset-src="404/very_sorry.png"
         alt="Sorry, page not found"
       />
       <div style="text-align: center; padding: 0 0 40px 0">
@@ -165,7 +169,7 @@
     <div class="h5-container">
       <img
         class="h5__img"
-        src="/assets/404/error_01.png"
+        data-asset-src="404/error_01.png"
         alt="parse failed"
       />
       <div class="h5__desc">

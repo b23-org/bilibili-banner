@@ -181,7 +181,28 @@ class MangaController {
   }
 }
 
-window.addEventListener("DOMContentLoaded", () => {
+function hydrateStaticErrorImages() {
+  const staticImages = document.querySelectorAll<HTMLImageElement>(
+    "img[data-asset-src]",
+  );
+  for (const img of staticImages) {
+    const assetSrc = img.dataset.assetSrc;
+    if (assetSrc) {
+      img.src = resolveAssetUrl(assetSrc);
+    }
+  }
+}
+
+function bootstrapErrorPage() {
+  hydrateStaticErrorImages();
   const controller = new MangaController();
   void controller.init();
-});
+}
+
+if (document.readyState === "loading") {
+  window.addEventListener("DOMContentLoaded", bootstrapErrorPage, {
+    once: true,
+  });
+} else {
+  bootstrapErrorPage();
+}

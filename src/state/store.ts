@@ -15,8 +15,8 @@ const toastMessage = signal<string | null>(null);
 // ── 会话级失败黑名单 Signals ──
 const failedRefIds = signal<ReadonlySet<string>>(new Set());
 
-let highlightTimer: number | null = null;
-let toastTimer: number | null = null;
+let highlightTimer: ReturnType<typeof setTimeout> | null = null;
+let toastTimer: ReturnType<typeof setTimeout> | null = null;
 
 // ── 计算属性 Computed ──
 const activeRef = computed<BannerRef | null>(() =>
@@ -94,28 +94,28 @@ export const store = {
   /** 全局轻量提示文本 */
   toastMessage,
 
-  /** 触发卡片高亮脉冲（持续 1.2 秒后复位） */
+  /** 触发卡片高亮脉冲（持续 2 秒后复位） */
   triggerHighlight(id: string) {
     if (highlightTimer !== null) {
-      window.clearTimeout(highlightTimer);
+      clearTimeout(highlightTimer);
     }
     highlightedBannerId.value = id;
-    highlightTimer = window.setTimeout(() => {
+    highlightTimer = setTimeout(() => {
       highlightedBannerId.value = null;
       highlightTimer = null;
     }, 2000);
   },
 
-  /** 显示轻提示（持续 2.5 秒后复位） */
-  showToast(msg: string) {
+  /** 显示轻提示（默认持续 2.5 秒后复位） */
+  showToast(msg: string, durationMs = 2500) {
     if (toastTimer !== null) {
-      window.clearTimeout(toastTimer);
+      clearTimeout(toastTimer);
     }
     toastMessage.value = msg;
-    toastTimer = window.setTimeout(() => {
+    toastTimer = setTimeout(() => {
       toastMessage.value = null;
       toastTimer = null;
-    }, 2500);
+    }, durationMs);
   },
 
   // ── 会话级失败缓存 ──
