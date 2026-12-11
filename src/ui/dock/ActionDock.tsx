@@ -1,5 +1,5 @@
 import type { RefObject } from "preact";
-import { useEffect, useState } from "preact/hooks";
+import { useCallback, useEffect, useState } from "preact/hooks";
 import { store } from "../../state/store";
 import { navigateToScrollTop } from "./scrollHelper";
 import "./ActionDock.css";
@@ -59,67 +59,92 @@ export function ActionDock({ scrollContainerRef }: ActionDockProps) {
     }
   };
 
-  // 定位Banner
+  // 定位Banner（支持按钮主动触发与首页精选跳转自动触发）
+  const locateBanner = useCallback(
+    (targetId: string) => {
+      if (!targetId) {
+        return;
+      }
+
+      const filtered = store.filtered.value;
+      const targetIndex = filtered.findIndex((entry) =>
+        entry.refs.some((r) => r.id === targetId),
+      );
+
+      // 若当前活跃横幅被筛选条件过滤，引导用户清除筛选条件
+      if (targetIndex === -1) {
+        store.showToast("当前横幅已被筛选过滤，请清除筛选条件后查看");
+        return;
+      }
+
+      const container = scrollContainerRef?.current;
+      if (!container) {
+        store.triggerHighlight(targetId);
+        return;
+      }
+
+      // 计算卡片行高（动态适配 7.5vw，区间 124~192px + 70px 信息栏）
+      const previewHeight = Math.min(
+        192,
+        Math.max(124, Math.round(window.innerWidth * 0.075)),
+      );
+      const itemHeight = previewHeight + 70;
+
+      // 获取虚拟列表相对于滚动容器的顶部偏移量
+      const listEl = container.querySelector(
+        ".virtual-list",
+      ) as HTMLElement | null;
+      const listOffsetTop = listEl ? listEl.offsetTop : 80;
+
+      const cardTop = listOffsetTop + targetIndex * itemHeight;
+      const cardBottom = cardTop + itemHeight;
+      const currentScrollTop = container.scrollTop;
+      const viewportHeight = container.clientHeight;
+
+      // 检查是否已经在当前窗口中
+      const isInViewport =
+        cardTop >= currentScrollTop &&
+        cardBottom <= currentScrollTop + viewportHeight;
+
+      if (isInViewport) {
+        // 已经在当前窗口中：不进行滚动，直接触发高亮脉冲
+        store.triggerHighlight(targetId);
+        return;
+      }
+
+      // 不在当前窗口中：计算舒适的居中偏上停靠位置，执行两段式滚动并触发高亮
+      const idealTop = Math.max(
+        0,
+        cardTop - Math.max(20, (viewportHeight - itemHeight) / 2),
+      );
+      navigateToScrollTop({ container, targetTop: idealTop });
+      store.triggerHighlight(targetId);
+    },
+    [scrollContainerRef],
+  );
+
   const handleLocateBanner = () => {
-    const activeId = store.activeBannerId.value;
-    if (!activeId) {
-      return;
-    }
-
-    const filtered = store.filtered.value;
-    const targetIndex = filtered.findIndex((entry) =>
-      entry.refs.some((r) => r.id === activeId),
-    );
-
-    // 若当前活跃横幅被筛选条件过滤，引导用户清除筛选条件
-    if (targetIndex === -1) {
-      store.showToast("当前横幅已被筛选过滤，请清除筛选条件后查看");
-      return;
-    }
-
-    const container = scrollContainerRef?.current;
-    if (!container) {
-      store.triggerHighlight(activeId);
-      return;
-    }
-
-    // 计算卡片行高（动态适配 7.5vw，区间 124~192px + 70px 信息栏）
-    const previewHeight = Math.min(
-      192,
-      Math.max(124, Math.round(window.innerWidth * 0.075)),
-    );
-    const itemHeight = previewHeight + 70;
-
-    // 获取虚拟列表相对于滚动容器的顶部偏移量
-    const listEl = container.querySelector(
-      ".virtual-list",
-    ) as HTMLElement | null;
-    const listOffsetTop = listEl ? listEl.offsetTop : 80;
-
-    const cardTop = listOffsetTop + targetIndex * itemHeight;
-    const cardBottom = cardTop + itemHeight;
-    const currentScrollTop = container.scrollTop;
-    const viewportHeight = container.clientHeight;
-
-    // 检查是否已经在当前窗口中
-    const isInViewport =
-      cardTop >= currentScrollTop &&
-      cardBottom <= currentScrollTop + viewportHeight;
-
-    if (isInViewport) {
-      // 已经在当前窗口中：不进行滚动，直接触发高亮脉冲
-      store.triggerHighlight(activeId);
-      return;
-    }
-
-    // 不在当前窗口中：计算舒适的居中偏上停靠位置，执行两段式滚动并触发高亮
-    const idealTop = Math.max(
-      0,
-      cardTop - Math.max(20, (viewportHeight - itemHeight) / 2),
-    );
-    navigateToScrollTop({ container, targetTop: idealTop });
-    store.triggerHighlight(activeId);
+    locateBanner(store.activeBannerId.value);
   };
+
+  // 从首页精选跳转进入详情页时，在首帧布局稳定后自动触发一次 Banner 定位
+  const pendingLocateId = store.pendingLocateBannerId.value;
+  useEffect(() => {
+    if (!pendingLocateId) {
+      return;
+    }
+
+    const rafId = requestAnimationFrame(() => {
+      const targetId = store.consumePendingLocate();
+      if (targetId) {
+        locateBanner(targetId);
+      }
+    });
+
+    return () => {
+      cancelAnimationFrame(rafId);
+    };
+  }, [pendingLocateId, locateBanner]);
 
   return (
     <aside className="action-dock" aria-label="快捷操作坞">
@@ -146,7 +171,30 @@ export function ActionDock({ scrollContainerRef }: ActionDockProps) {
         </svg>
       </button>
 
-      {/* 2. 定位当前 Banner 按钮 */}
+      {/* 2. 返回主页按钮 */}
+      <a
+        href="/"
+        className="action-dock__btn action-dock__btn--home"
+        data-tooltip="返回主页"
+        aria-label="返回主页"
+      >
+        <span className="sr-only">返回主页</span>
+        <svg
+          className="action-dock__icon"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M3 10.5L12 3l9 7.5" />
+          <path d="M5 9.5V19a1 1 0 0 0 1 1h4v-5h4v5h4a1 1 0 0 0 1-1V9.5" />
+        </svg>
+      </a>
+
+      {/* 3. 定位当前 Banner 按钮 */}
       <button
         type="button"
         className="action-dock__btn action-dock__btn--locate"

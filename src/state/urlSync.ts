@@ -71,6 +71,7 @@ export function initUrlSync(): () => void {
   const hasYearParam = params.has("year");
   const hasTagParam = params.has("tag");
   const hasOrderParam = params.has("order");
+  const shouldLocateOnInit = params.get("locate") === "1";
 
   const id = params.get("id");
   const year = params.get("year");
@@ -124,18 +125,25 @@ export function initUrlSync(): () => void {
   }
 
   // 只要存在任何参数错误，统一回退至默认的仅含最新 id 参数状态
-  if (hasInvalidId || invalidFilters.length > 0) {
+  const hasAnyInvalidParam = hasInvalidId || invalidFilters.length > 0;
+  if (hasAnyInvalidParam) {
     nextActiveId = getLatestBannerId();
     nextYear = null;
     nextTag = null;
     nextOrder = "desc";
   }
 
+  const nextPendingLocateId =
+    shouldLocateOnInit && hasIdParam && !hasAnyInvalidParam
+      ? nextActiveId
+      : null;
+
   batch(() => {
     store.year.value = nextYear;
     store.tag.value = nextTag;
     store.order.value = nextOrder;
     store.activeBannerId.value = nextActiveId;
+    store.pendingLocateBannerId.value = nextPendingLocateId;
   });
 
   const fallbackToast = buildFallbackToastMessage({

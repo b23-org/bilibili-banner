@@ -1,0 +1,657 @@
+/* ==========================================================================
+   首页展示页样式规范 (HomeApp.css)
+   严格复用 src/styles/global.css 的 B 站设计令牌体系
+   ========================================================================== */
+
+#app {
+  height: 100%;
+  width: 100%;
+}
+
+.home-stage {
+  /* 语义化遮罩令牌：默认采用与详情页一致的 B 站清爽亮色体系，预留未来主题扩展 */
+  --home-surface-base: var(--bg-page);
+  --home-surface-float: rgba(255, 255, 255, 0.94);
+  --home-taper-gradient: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.86) 0%,
+    rgba(246, 247, 248, 0.44) 57%,
+    rgba(246, 247, 248, 0) 100%
+  );
+  --home-scrim-gradient:
+    radial-gradient(
+      60% 55% at 76% 38%,
+      rgba(0, 174, 236, 0.06) 0%,
+      rgba(246, 247, 248, 0.12) 57%,
+      rgba(246, 247, 248, 0.53) 100%
+    ),
+    linear-gradient(
+      96deg,
+      rgba(255, 255, 255, 0.91) 0%,
+      rgba(246, 247, 248, 0.83) 38%,
+      rgba(246, 247, 248, 0.38) 69%,
+      rgba(246, 247, 248, 0.5) 100%
+    ),
+    linear-gradient(
+      0deg,
+      rgba(246, 247, 248, 0.89) 0%,
+      rgba(246, 247, 248, 0.67) 23%,
+      rgba(246, 247, 248, 0.11) 49%,
+      rgba(246, 247, 248, 0) 100%
+    );
+
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-width: 1024px;
+  min-height: 620px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  background-color: var(--home-surface-base);
+  color: var(--text-primary);
+}
+
+/* ──────────────── 底层单图海报墙与浅雾遮罩 ──────────────── */
+.home-stage__poster-wall {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background-image: url("/home/poster-wall.jpg");
+  background-repeat: no-repeat;
+  background-position: center center;
+  background-size: cover;
+  transform: scale(1.015);
+  filter: saturate(1.05) brightness(1.02);
+  pointer-events: none;
+}
+
+.home-stage__scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: var(--home-scrim-gradient);
+  pointer-events: none;
+}
+
+.home-stage__taper {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 92px;
+  z-index: 2;
+  background: var(--home-taper-gradient);
+  pointer-events: none;
+}
+
+/* ──────────────── 顶部 64px 导航栏 ──────────────── */
+.home-header {
+  position: relative;
+  z-index: 30;
+  height: 64px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 clamp(28px, 4vw, 56px);
+}
+
+.home-header__brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--text-primary);
+  text-decoration: none;
+  user-select: none;
+  outline: none;
+  border-radius: 6px;
+  padding: 4px 6px;
+  margin-left: -6px;
+  transition: color 0.2s cubic-bezier(0.2, 0, 0, 1);
+}
+
+.home-header__brand:hover {
+  color: var(--primary-color);
+}
+
+.home-header__brand:focus-visible {
+  outline: 2px solid var(--primary-color);
+  outline-offset: 2px;
+}
+
+.home-header__tv-icon {
+  color: var(--primary-color);
+  flex-shrink: 0;
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.home-header__brand:hover .home-header__tv-icon {
+  transform: translateY(-1px) scale(1.04);
+}
+
+.home-header__wordmark {
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  line-height: 1.2;
+  text-shadow: 0 1px 10px rgba(255, 255, 255, 0.65);
+}
+
+.home-header__actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+/* 顶栏圆形图标按钮：完全对齐详情页 ActionDock 白底圆钮与品牌蓝悬停/激活质感 */
+.home-header__icon-btn {
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border-radius: 50%;
+  background-color: var(--home-surface-float);
+  border: 1px solid var(--border-regular);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+  color: var(--text-secondary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+  cursor: pointer;
+  outline: none;
+  transition:
+    border-color 0.22s cubic-bezier(0.2, 0, 0, 1),
+    color 0.22s cubic-bezier(0.2, 0, 0, 1),
+    background-color 0.22s cubic-bezier(0.2, 0, 0, 1),
+    box-shadow 0.22s cubic-bezier(0.2, 0, 0, 1),
+    transform 0.22s cubic-bezier(0.2, 0, 0, 1);
+}
+
+.home-header__icon-btn:focus-visible {
+  border-color: var(--primary-color);
+  color: var(--primary-color);
+  box-shadow: 0 0 0 2px rgba(0, 174, 236, 0.25);
+}
+
+.home-header__icon-btn:hover,
+.home-header__icon-btn.is-active,
+.v-popover-trigger-wrap.is-open .home-header__icon-btn {
+  border-color: var(--primary-color);
+  color: var(--primary-color);
+  background-color: var(--brand-blue-thin);
+  box-shadow: 0 4px 12px rgba(0, 174, 236, 0.2);
+  transform: translateY(-1px);
+}
+
+/* ──────────────── 版权声明与鸣谢 Popover 内容卡片 ──────────────── */
+.home-disclaimer {
+  width: 328px;
+  padding: 16px 18px;
+  color: var(--text-primary);
+}
+
+.home-disclaimer__section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.home-disclaimer__title {
+  margin: 0;
+  font-size: var(--font-md);
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.home-disclaimer__text {
+  margin: 0;
+  font-size: var(--font-sm);
+  line-height: 1.65;
+  color: var(--text-secondary);
+}
+
+.home-disclaimer__divider {
+  height: 1px;
+  margin: 12px 0;
+  background-color: var(--border-light);
+}
+
+.home-disclaimer__list {
+  margin: 0;
+  padding-left: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: var(--font-sm);
+  line-height: 1.65;
+  color: var(--text-secondary);
+}
+
+.home-disclaimer__link {
+  color: var(--primary-color);
+  text-decoration: none;
+  font-weight: 500;
+}
+
+.home-disclaimer__link:hover {
+  text-decoration: underline;
+}
+
+/* ──────────────── 中部主视觉介绍区 ──────────────── */
+.home-hero {
+  position: relative;
+  z-index: 10;
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  padding: 8px clamp(32px, 5vw, 76px) clamp(16px, 3vh, 36px);
+}
+
+.home-hero__copy {
+  max-width: 680px;
+}
+
+.home-hero__headline {
+  margin: 0;
+  font-size: clamp(2.2rem, 3.8vw, 3.25rem);
+  font-weight: 800;
+  line-height: 1.2;
+  letter-spacing: -0.025em;
+  color: var(--text-primary);
+  text-shadow: 0 1px 14px rgba(255, 255, 255, 0.65);
+}
+
+.home-hero__nowrap {
+  white-space: nowrap;
+}
+
+.home-hero__desc {
+  margin: 16px 0 0;
+  max-width: 54ch;
+  font-size: var(--font-lg);
+  line-height: 1.72;
+  color: var(--text-secondary);
+  text-shadow: 0 1px 12px rgba(255, 255, 255, 0.68);
+}
+
+.home-hero__stats {
+  margin: 18px 0 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  font-size: var(--font-md);
+  font-weight: 500;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px 10px rgba(255, 255, 255, 0.68);
+}
+
+.home-hero__stat-num {
+  color: var(--primary-color);
+  font-weight: 700;
+}
+
+.home-hero__stat-dot {
+  color: var(--border-regular);
+  user-select: none;
+}
+
+.home-hero__actions {
+  margin-top: 28px;
+  display: flex;
+  align-items: center;
+}
+
+.home-hero__cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  height: 48px;
+  padding: 0 28px;
+  border-radius: 9999px;
+  background-color: var(--primary-color);
+  color: #ffffff;
+  font-size: var(--font-lg);
+  font-weight: 600;
+  text-decoration: none;
+  user-select: none;
+  outline: none;
+  box-shadow: 0 8px 22px rgba(0, 174, 236, 0.34);
+  transition:
+    background-color 0.2s cubic-bezier(0.2, 0, 0, 1),
+    transform 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.2s cubic-bezier(0.2, 0, 0, 1);
+}
+
+.home-hero__cta:hover {
+  background-color: #00b8f6;
+  transform: translateY(-2px);
+  box-shadow: 0 12px 28px rgba(0, 174, 236, 0.44);
+}
+
+.home-hero__cta:active {
+  transform: translateY(0);
+}
+
+.home-hero__cta:focus-visible {
+  box-shadow:
+    0 0 0 3px rgba(0, 174, 236, 0.32),
+    0 8px 22px rgba(0, 174, 236, 0.34);
+}
+
+.home-hero__cta-arrow {
+  flex-shrink: 0;
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.home-hero__cta:hover .home-hero__cta-arrow {
+  transform: translateX(3px);
+}
+
+/* ──────────────── 底部 /x/x/x/x/x/x 斜切精选画廊 ──────────────── */
+.home-showcase {
+  position: relative;
+  z-index: 25;
+  flex-shrink: 0;
+  padding: 0 clamp(24px, 4vw, 56px) clamp(20px, 3vh, 32px);
+}
+
+.home-showcase__stage {
+  position: relative;
+  width: 100%;
+  margin: 0 auto;
+}
+
+.home-showcase__header {
+  display: flex;
+  align-items: baseline;
+  margin-bottom: 10px;
+  padding: 0 20px;
+  transition: opacity 0.25s cubic-bezier(0.2, 0, 0, 1);
+}
+
+.home-showcase.has-popover .home-showcase__header {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.home-showcase__heading {
+  margin: 0;
+  font-size: var(--font-lg);
+  font-weight: 700;
+  color: var(--text-primary);
+  text-shadow: 0 1px 10px rgba(255, 255, 255, 0.7);
+}
+
+.home-showcase__strip-wrap {
+  position: relative;
+}
+
+/* 外部正坐标系悬浮简介窗（严格对齐 Popover.css 的 .v-popover.is-top 0.3s 展开动画与白底卡片规范） */
+.home-showcase__popover-layer {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(100% + 12px);
+  height: 0;
+  z-index: 45;
+  pointer-events: none;
+}
+
+.home-popover {
+  position: absolute;
+  bottom: 0;
+  width: 344px;
+  padding: 14px 16px 13px;
+  border-radius: 8px;
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-regular);
+  color: var(--text-primary);
+  text-decoration: none;
+  box-shadow: 0 0 30px rgba(0, 0, 0, 0.1);
+  will-change: opacity, transform;
+  transition:
+    opacity 0.3s cubic-bezier(0.2, 0, 0, 1),
+    transform 0.3s cubic-bezier(0.2, 0, 0, 1);
+}
+
+.home-popover.can-glide {
+  transition:
+    left 0.36s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.3s cubic-bezier(0.2, 0, 0, 1),
+    transform 0.3s cubic-bezier(0.2, 0, 0, 1);
+}
+
+.home-popover.is-hidden {
+  opacity: 0;
+  transform: translate3d(0, 5px, 0);
+  pointer-events: none;
+}
+
+.home-popover.is-visible {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+  pointer-events: auto;
+}
+
+/* 底部 16px 隐形悬浮桥接带，防止鼠标从条带移向浮层时断触 */
+.home-popover::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 100%;
+  height: 16px;
+}
+
+.home-popover__arrow {
+  position: absolute;
+  bottom: -6px;
+  width: 11px;
+  height: 11px;
+  background-color: var(--bg-card);
+  border-right: 1px solid var(--border-regular);
+  border-bottom: 1px solid var(--border-regular);
+  transform: translateX(-50%) rotate(45deg);
+}
+
+.home-popover.can-glide .home-popover__arrow {
+  transition: left 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.home-popover__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.home-popover__title {
+  font-size: var(--font-lg);
+  font-weight: 700;
+  color: var(--text-primary);
+  line-height: 1.3;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.home-popover__tags {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.home-popover__date {
+  margin-top: 3px;
+  font-size: var(--font-sm);
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.home-popover__desc {
+  margin: 8px 0 10px;
+  font-size: var(--font-md);
+  line-height: 1.55;
+  color: var(--text-secondary);
+}
+
+.home-popover__cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: var(--font-sm);
+  font-weight: 600;
+  color: var(--primary-color);
+}
+
+/* 斜切条带主体 */
+.home-strip {
+  display: flex;
+  align-items: stretch;
+  gap: 10px;
+  height: clamp(106px, 11.8vh, 134px);
+  padding: 0 18px;
+}
+
+.home-strip__card {
+  position: relative;
+  flex: 1 1 0%;
+  min-width: 0;
+  overflow: hidden;
+  border-radius: 12px;
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-regular);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.06);
+  transform: skewX(-14deg);
+  text-decoration: none;
+  outline: none;
+  cursor: pointer;
+  transition:
+    flex-grow 0.36s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.2s cubic-bezier(0.2, 0, 0, 1),
+    box-shadow 0.2s cubic-bezier(0.2, 0, 0, 1),
+    opacity 0.22s cubic-bezier(0.2, 0, 0, 1);
+}
+
+.home-strip__card.is-active,
+.home-strip__card:focus-visible {
+  flex-grow: 2.65;
+  border-color: var(--primary-color);
+  box-shadow:
+    0 0 0 1px var(--primary-color),
+    0 8px 22px rgba(0, 174, 236, 0.22);
+  z-index: 4;
+}
+
+.home-strip__card.is-dimmed {
+  opacity: 0.82;
+}
+
+/* 反斜切出血容器：精确抵消 -14deg 斜切使人物垂直端正，左右固定像素出血防止斜角露白 */
+.home-strip__bleed {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -34px;
+  right: -34px;
+  transform: skewX(14deg) scale(1.04);
+  transform-origin: center center;
+  transition: transform 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.home-strip__card.is-active .home-strip__bleed {
+  transform: skewX(14deg) scale(1.015);
+}
+
+.home-strip__img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: object-position 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.home-strip__fallback {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  background: linear-gradient(135deg, var(--brand-blue-thin), var(--bg-page));
+  color: var(--text-primary);
+}
+
+.home-strip__fallback-year {
+  font-size: var(--font-sm);
+  font-weight: 600;
+  color: var(--primary-color);
+}
+
+.home-strip__fallback-name {
+  font-size: var(--font-md);
+  font-weight: 600;
+}
+
+/* 卡片底部微暗角年份与标题铭牌（反斜切扶正文字） */
+.home-strip__caption {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 20px 14px 8px;
+  background: linear-gradient(
+    0deg,
+    rgba(24, 25, 28, 0.72) 0%,
+    rgba(24, 25, 28, 0.28) 55%,
+    rgba(24, 25, 28, 0) 100%
+  );
+  color: #ffffff;
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  pointer-events: none;
+  transform: skewX(14deg);
+  transform-origin: bottom center;
+}
+
+.home-strip__year {
+  font-size: var(--font-sm);
+  font-weight: 700;
+  color: #7be0ff;
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+}
+
+.home-strip__name {
+  font-size: var(--font-sm);
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+}
+
+/* ──────────────── 减少动效偏好降级 ──────────────── */
+@media (prefers-reduced-motion: reduce) {
+  .home-header__brand,
+  .home-header__tv-icon,
+  .home-header__icon-btn,
+  .home-hero__cta,
+  .home-hero__cta-arrow,
+  .home-showcase__header,
+  .home-popover,
+  .home-popover.can-glide,
+  .home-popover.can-glide .home-popover__arrow,
+  .home-strip__card,
+  .home-strip__bleed,
+  .home-strip__img {
+    transition-duration: 0.01ms;
+  }
+}

@@ -8,7 +8,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
-    "lint": "biome check --write src/ scripts/ public/ index.html 404.html test/",
+    "lint": "biome check --write src/ scripts/ public/ index.html archive.html 404.html test/",
     "grab": "tsx --disable-warning=ExperimentalWarning scripts/grab/index.ts",
     "clean-logo": "tsx --disable-warning=ExperimentalWarning scripts/clean-logo/index.ts",
     "check-data": "tsx --disable-warning=ExperimentalWarning scripts/check-data/index.ts",

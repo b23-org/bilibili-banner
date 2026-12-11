@@ -32,6 +32,7 @@ function setupMockWindow(initialUrl: string) {
 
   return {
     replaceState,
+    getPathname: () => currentUrl.pathname,
     getSearch: () => currentUrl.search,
     getSearchParams: () => currentUrl.searchParams,
   };
@@ -48,6 +49,7 @@ describe("urlSync 参数校验回退与 Toast 提示", () => {
     vi.useFakeTimers();
     vi.spyOn(console, "warn").mockImplementation(() => {});
     store.toastMessage.value = null;
+    store.pendingLocateBannerId.value = null;
     store.year.value = null;
     store.tag.value = null;
     store.order.value = "desc";
@@ -180,5 +182,45 @@ describe("urlSync 参数校验回退与 Toast 提示", () => {
       "未找到该 2019 年 Banner，已回退至默认最新一期",
     );
     expect(win.getSearch()).toBe(`?id=${encodeURIComponent(latestId)}`);
+  });
+
+  it("在 /archive 路径下保持 pathname 不变并正常同步查询参数", () => {
+    const win = setupMockWindow("https://banner.example.com/archive");
+    disposeSync = initUrlSync();
+
+    expect(store.activeBannerId.value).toBe(latestId);
+    expect(store.pendingLocateBannerId.value).toBeNull();
+    expect(win.getPathname()).toBe("/archive");
+    expect(win.getSearch()).toBe(`?id=${encodeURIComponent(latestId)}`);
+  });
+
+  it("携带合法 id 与 locate=1 时记录一次性定位目标，并从地址栏清理 locate 参数", () => {
+    const win = setupMockWindow(
+      `https://banner.example.com/archive?id=${sample2019Id}&locate=1`,
+    );
+    disposeSync = initUrlSync();
+
+    expect(store.activeBannerId.value).toBe(sample2019Id);
+    expect(store.pendingLocateBannerId.value).toBe(sample2019Id);
+    expect(store.toastMessage.value).toBeNull();
+    expect(win.getPathname()).toBe("/archive");
+    expect(win.getSearch()).toBe(`?id=${encodeURIComponent(sample2019Id)}`);
+
+    expect(store.consumePendingLocate()).toBe(sample2019Id);
+    expect(store.pendingLocateBannerId.value).toBeNull();
+    expect(store.consumePendingLocate()).toBeNull();
+  });
+
+  it("缺少 id 或参数无效时即便携带 locate=1 也不触发自动定位", () => {
+    setupMockWindow("https://banner.example.com/archive?locate=1");
+    disposeSync = initUrlSync();
+    expect(store.pendingLocateBannerId.value).toBeNull();
+
+    disposeSync();
+    setupMockWindow(
+      "https://banner.example.com/archive?id=non-existent-banner&locate=1",
+    );
+    disposeSync = initUrlSync();
+    expect(store.pendingLocateBannerId.value).toBeNull();
   });
 });

@@ -4867,5 +4867,194 @@
         }
       }
     ]
+  },
+  {
+    "date": "2026-12-01",
+    "refs": [
+      {
+        "name": "投稿安利动画，赢现金大奖！",
+        "id": "2026-12-01-h00-t1005",
+        "tags": ["img"],
+        "tid": [1005],
+        "config": {
+          "type": "simple-image",
+          "layer": {
+            "src": "2026-12-01-h00-t1005/4b6a478cd75616e90e62186be1684a72277153ce.png"
+          },
+          "logo": {
+            "src": "logo/2026/ccd1cfeb074ead7d9ba70a0d37e44474f8784e9e.png"
+          },
+          "link": "https://www.bilibili.com/blackboard/era/dGM9qyXjLvRuR2Z5.html"
+        }
+      }
+    ]
+  },
+  {
+    "date": "2026-12-01",
+    "refs": [
+      {
+        "name": "年度最佳，由你定义！",
+        "id": "2026-12-01-h12-t1003",
+        "tags": ["img"],
+        "tid": [1003],
+        "config": {
+          "type": "simple-image",
+          "layer": {
+            "src": "2026-12-01-h12-t1003/806a8f9085fd9e30d851529267c558b77200ce6f.jpg"
+          },
+          "logo": {
+            "src": "logo/2026/0daf3e6e5588590acf175cb4df1b0dbfeb31dd0d.png"
+          },
+          "link": "https://www.bilibili.com/blackboard/era/BB2hQZaKIj8CSr5y.html"
+        }
+      }
+    ]
+  },
+  {
+    "date": "2026-12-01",
+    "refs": [
+      {
+        "name": "一起评选2026年度案件！",
+        "id": "2026-12-01-h12-t1010",
+        "tags": ["img"],
+        "tid": [1010],
+        "config": {
+          "type": "simple-image",
+          "layer": {
+            "src": "2026-12-01-h12-t1010/4de1fffba0fc4958bb35096c807c15b9ca4f61c6.png"
+          },
+          "logo": {
+            "src": "logo/2026/010d2deb90ed734a9600bac802d2d3e066ba1283.png"
+          },
+          "link": "https://www.bilibili.com/blackboard/era/yTnTgjdzuo4vgasX.html"
+        }
+      }
+    ]
+  },
+  {
+    "date": "2026-12-03",
+    "refs": [
+      {
+        "name": "《命运扳机》双模式首曝招募​",
+        "id": "2026-12-03-h10-t1008",
+        "tags": ["img"],
+        "tid": [1008],
+        "config": {
+          "type": "simple-image",
+          "layer": {
+            "src": "2026-12-03-h10-t1008/22d322e0d4aa76b9302e8a8b44317bd025f764dc.jpg"
+          },
+          "logo": {
+            "src": "logo/2026/6820a20d2033f786aaf3d4a069cda5c74f8b9922.png"
+          },
+          "link": "https://www.bilibili.com/video/BV1FR1azREux"
+        }
+      }
+    ]
+  },
+  {
+    "date": "2026-12-05",
+    "refs": [
+      {
+        "name": "重返未来1999音乐会回放",
+        "id": "2026-12-05-h17-t1003",
+        "tags": ["img"],
+        "tid": [1003],
+        "config": {
+          "type": "simple-image",
+          "layer": {
+            "src": "2026-12-05-h17-t1003/c34730007714d62d620020b684cda49871870406.jpg"
+          },
+          "logo": {
+            "src": "logo/2026/f63c4994692433edb958b3a60eff003c9163fbdd.png"
+          },
+          "link": "https://www.bilibili.com/video/BV1Lo1DzKEci"
+        }
+      }
+    ]
+  },
+  {
+    "date": "2026-12-07",
+    "refs": [
+      {
+        "name": "应援本命特工，解锁专属大屏和装扮！",
+        "id": "2026-12-07-h00-t1008",
+        "tags": ["img"],
+        "tid": [1008],
+        "config": {
+          "type": "simple-image",
+          "layer": {
+            "src": "2026-12-07-h00-t1008/3f373a18a5ba6d7379280e77f576231950c5b7d1.png"
+          },
+          "logo": {
+            "src": "logo/2026/71bb581f81d108ac34077dafc745a0c20de6df6b.png"
+          },
+          "link": "https://www.bilibili.com/blackboard/era/SRGtpLG83UXMM6At.html"
+        }
+      }
+    ]
+  },
+  {
+    "date": "2026-12-07",
+    "refs": [
+      {
+        "name": "2026珠海航展特别企划",
+        "id": "2026-12-07-h00-t1010",
+        "tags": ["img"],
+        "tid": [1010, 1012],
+        "config": {
+          "type": "simple-image",
+          "layer": {
+            "src": "2026-12-07-h00-t1010/4bc41aaf623166638bde1601435b8f9bb641eddb.jpg"
+          },
+          "logo": {
+            "src": "logo/2026/367a5873f78e0f0a62d984cc3499faa964859f27.png"
+          },
+          "link": "https://live.bilibili.com/blackboard/era/Auxxua16jNmBLa9w.html"
+        }
+      }
+    ]
+  },
+  {
+    "date": "2026-12-08",
+    "refs": [
+      {
+        "name": "今年，你在B站玩什么？",
+        "id": "2026-12-08-h12-t1019",
+        "tags": ["img"],
+        "tid": [1019, 1030],
+        "config": {
+          "type": "simple-image",
+          "layer": {
+            "src": "2026-12-08-h12-t1019/28f0d303b4aa46fa789f977c18f593bb2f111e16.png"
+          },
+          "logo": {
+            "src": "logo/2026/db125c1336f66d47a92a002dd5e79db2a13e65cd.png"
+          },
+          "link": "https://www.bilibili.com/blackboard/era/40JJTjgO6y5mnVMQ.html"
+        }
+      }
+    ]
+  },
+  {
+    "date": "2026-12-11",
+    "refs": [
+      {
+        "name": "考研加油！如愿上岸！>>",
+        "id": "2026-12-11-h00-t1010",
+        "tags": ["img"],
+        "tid": [1010],
+        "config": {
+          "type": "simple-image",
+          "layer": {
+            "src": "2026-12-11-h00-t1010/c3ceac80118d9da9ab7ffa7c96c6c20d516e6dd1.png"
+          },
+          "logo": {
+            "src": "logo/2026/36c148ae83fbe58748ac21887602a7f1929af85f.png"
+          },
+          "link": "https://www.bilibili.com/festival/27kaoyanshangan"
+        }
+      }
+    ]
   }
 ]

@@ -10,6 +10,7 @@ const order = signal<"asc" | "desc">("desc");
 
 // ── 交互反馈 Signals ──
 const highlightedBannerId = signal<string | null>(null);
+const pendingLocateBannerId = signal<string | null>(null);
 const toastMessage = signal<string | null>(null);
 
 // ── 会话级失败黑名单 Signals ──
@@ -91,8 +92,23 @@ export const store = {
   /** 当前获得定位光晕脉冲的 BannerRef.id */
   highlightedBannerId,
 
+  /** 进入详情页后待执行的一次性定位目标 BannerRef.id */
+  pendingLocateBannerId,
+
   /** 全局轻量提示文本 */
   toastMessage,
+
+  /** 请求在列表挂载后执行一次 Banner 定位 */
+  requestLocate(id: string) {
+    pendingLocateBannerId.value = id;
+  },
+
+  /** 消费并清空待执行的一次性 Banner 定位目标 */
+  consumePendingLocate(): string | null {
+    const targetId = pendingLocateBannerId.value;
+    pendingLocateBannerId.value = null;
+    return targetId;
+  },
 
   /** 触发卡片高亮脉冲（持续 2 秒后复位） */
   triggerHighlight(id: string) {
