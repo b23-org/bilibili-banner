@@ -171,30 +171,7 @@ export function ActionDock({ scrollContainerRef }: ActionDockProps) {
         </svg>
       </button>
 
-      {/* 2. 返回主页按钮 */}
-      <a
-        href="/"
-        className="action-dock__btn action-dock__btn--home"
-        data-tooltip="返回主页"
-        aria-label="返回主页"
-      >
-        <span className="sr-only">返回主页</span>
-        <svg
-          className="action-dock__icon"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          aria-hidden="true"
-        >
-          <path d="M3 10.5L12 3l9 7.5" />
-          <path d="M5 9.5V19a1 1 0 0 0 1 1h4v-5h4v5h4a1 1 0 0 0 1-1V9.5" />
-        </svg>
-      </a>
-
-      {/* 3. 定位当前 Banner 按钮 */}
+      {/* 2. 定位当前 Banner 按钮 */}
       <button
         type="button"
         className="action-dock__btn action-dock__btn--locate"
@@ -221,7 +198,30 @@ export function ActionDock({ scrollContainerRef }: ActionDockProps) {
         </svg>
       </button>
 
-      {/* 3. B 站主页 */}
+      {/* 3. 返回主页按钮 */}
+      <a
+        href="/"
+        className="action-dock__btn action-dock__btn--home"
+        data-tooltip="返回主页"
+        aria-label="返回主页"
+      >
+        <span className="sr-only">返回主页</span>
+        <svg
+          className="action-dock__icon"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M3 10.5L12 3l9 7.5" />
+          <path d="M5 9.5V19a1 1 0 0 0 1 1h4v-5h4v5h4a1 1 0 0 0 1-1V9.5" />
+        </svg>
+      </a>
+
+      {/* 4. B 站主页 */}
       <a
         href="https://www.bilibili.com/"
         target="_blank"
@@ -245,7 +245,7 @@ export function ActionDock({ scrollContainerRef }: ActionDockProps) {
         </svg>
       </a>
 
-      {/* 4. GitHub 源码仓库 */}
+      {/* 5. GitHub 源码仓库 */}
       <a
         href="https://github.com/b23-org/bilibili-banner"
         target="_blank"

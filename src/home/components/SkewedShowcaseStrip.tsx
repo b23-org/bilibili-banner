@@ -12,8 +12,8 @@ import {
   computeVisibleFeaturedCount,
   FEATURED_BANNERS,
   type FeaturedBannerRef,
+  getSessionFeaturedBanners,
   STRIP_MAX_COLLAPSED_WIDTH,
-  shuffleFeaturedBanners,
 } from "../featuredBanners";
 
 /** 斜切倾角（与 CSS skewX(-14deg) 严格对应，用于计算顶边中心水平偏移） */
@@ -84,14 +84,14 @@ export function getArchiveHref(id: string): string {
 
 /**
  * 底部 /x/x/x/x/x/x 宽屏自适应斜切精选画廊
- * - 每次进入首页随机排布精选列表，再按视口宽度分档挂载 6 / 8 / 10 张卡片，未显示项不渲染 DOM、不发图片请求
+ * - 每次会话首次进入首页时随机排布并缓存至 sessionStorage，会话内往返首页顺序保持不变；按视口宽度分档挂载 6 / 8 / 10 张卡片，未显示项不渲染 DOM、不发图片请求
  * - 预计算展开终态坐标 + 与卡片同曲线 (0.36s) 单次横向滑行，彻底消除两段式位移
  * - 显式维护 isPopoverOpen 意图状态（对齐 Popover.tsx），确保移出后任意时刻重入均可正常弹出
  */
 export function SkewedShowcaseStrip(): JSX.Element {
-  const [orderedBanners, setOrderedBanners] = useState<
-    readonly FeaturedBannerRef[]
-  >(() => shuffleFeaturedBanners(FEATURED_BANNERS));
+  const [orderedBanners] = useState<readonly FeaturedBannerRef[]>(() =>
+    getSessionFeaturedBanners(FEATURED_BANNERS),
+  );
   const [visibleCount, setVisibleCount] = useState<6 | 8 | 10>(() =>
     typeof window !== "undefined"
       ? computeVisibleFeaturedCount(window.innerWidth)
@@ -165,7 +165,7 @@ export function SkewedShowcaseStrip(): JSX.Element {
     }
   }, []);
 
-  // 监听视口宽度分档更新 6 / 8 / 10；若从浏览器往返缓存 (bfcache) 重新进入首页，同样刷新一次随机排序
+  // 监听视口宽度分档更新 6 / 8 / 10；若从浏览器往返缓存 (bfcache) 返回首页，仅复位悬停态并保持当前会话排序不变
   useEffect(() => {
     const handleResize = () => {
       const next = computeVisibleFeaturedCount(window.innerWidth);
@@ -185,7 +185,6 @@ export function SkewedShowcaseStrip(): JSX.Element {
       setIsPopoverMounted(false);
       setIsPopoverVisible(false);
       setCanGlide(false);
-      setOrderedBanners(shuffleFeaturedBanners(FEATURED_BANNERS));
     };
     window.addEventListener("resize", handleResize, { passive: true });
     window.addEventListener("pageshow", handlePageShow);

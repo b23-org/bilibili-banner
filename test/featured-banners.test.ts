@@ -13,6 +13,8 @@ import {
 import {
   computeVisibleFeaturedCount,
   FEATURED_BANNERS,
+  FEATURED_ORDER_STORAGE_KEY,
+  getSessionFeaturedBanners,
   STRIP_MAX_COLLAPSED_WIDTH,
   shuffleFeaturedBanners,
   WIDESCREEN_BP_MD,
@@ -76,6 +78,56 @@ describe("首页精选 BannerRef 配置与宽屏分档逻辑", () => {
     );
     // 固定随机值为 0 时，Fisher-Yates 会产生明显的循环位移而非保持原序
     expect(shuffled.map((item) => item.id)).not.toEqual(originalIds);
+  });
+
+  it("getSessionFeaturedBanners 在同一会话内复用 sessionStorage 顺序，缓存失效或不可用时安全重新洗牌", () => {
+    const map = new Map<string, string>();
+    const storage = {
+      getItem: (key: string) => map.get(key) ?? null,
+      setItem: (key: string, value: string) => {
+        map.set(key, value);
+      },
+    };
+
+    // 首次进入会话：生成随机顺序并写入 sessionStorage
+    const first = getSessionFeaturedBanners(FEATURED_BANNERS, {
+      storage,
+      randomFn: () => 0,
+    });
+    expect(map.has(FEATURED_ORDER_STORAGE_KEY)).toBe(true);
+
+    // 模拟“首页 → 详情页 → 首页”同会话再次进入：即使随机源变化也严格保持同一顺序
+    const second = getSessionFeaturedBanners(FEATURED_BANNERS, {
+      storage,
+      randomFn: () => 0.99,
+    });
+    expect(second.map((item) => item.id)).toEqual(first.map((item) => item.id));
+
+    // 模拟缓存数据过旧或损坏（缺少条目/包含未知 ID）：自动重新洗牌并覆盖缓存
+    map.set(FEATURED_ORDER_STORAGE_KEY, JSON.stringify(["obsolete-id"]));
+    const refreshed = getSessionFeaturedBanners(FEATURED_BANNERS, {
+      storage,
+      randomFn: () => 0.5,
+    });
+    expect(refreshed.length).toBe(FEATURED_BANNERS.length);
+    expect(JSON.parse(map.get(FEATURED_ORDER_STORAGE_KEY) ?? "[]")).toEqual(
+      refreshed.map((item) => item.id),
+    );
+
+    // 模拟隐私模式存储抛错：不抛异常，安全降级返回随机排列
+    const brokenStorage = {
+      getItem: () => {
+        throw new Error("SecurityError");
+      },
+      setItem: () => {
+        throw new Error("QuotaExceededError");
+      },
+    };
+    const fallback = getSessionFeaturedBanners(FEATURED_BANNERS, {
+      storage: brokenStorage,
+      randomFn: () => 0,
+    });
+    expect(fallback.length).toBe(FEATURED_BANNERS.length);
   });
 
   it("精选卡片跳转详情链接携带 locate=1 以触发一次 Banner 定位", () => {

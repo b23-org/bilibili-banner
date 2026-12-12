@@ -38,6 +38,9 @@ export function computeVisibleFeaturedCount(viewportWidth: number): 6 | 8 | 10 {
   return 6;
 }
 
+/** 当前会话精选顺序在 sessionStorage 中的存储键 */
+export const FEATURED_ORDER_STORAGE_KEY = "bilibili-banner:featured-order:v1";
+
 /**
  * 使用 Fisher-Yates 洗牌算法返回新的随机顺序数组（不修改原数组）
  */
@@ -54,7 +57,78 @@ export function shuffleFeaturedBanners<T>(
 }
 
 /**
- * 跨时代精选代表作列表（每次进入首页时通过 shuffleFeaturedBanners 随机排布，再按视口分档截取 6 / 8 / 10 项）
+ * 获取当前浏览器会话的精选展示顺序：
+ * - 优先从 sessionStorage 恢复本次会话已生成的随机顺序（首页 → 详情页 → 首页往返不变）
+ * - 若尚无缓存，或缓存已过期/与当前精选 ID 集合不一致，则重新洗牌并写回 sessionStorage
+ * - 在禁用存储或非浏览器环境中安全降级为内存随机排序
+ */
+export function getSessionFeaturedBanners(
+  items: readonly FeaturedBannerRef[] = FEATURED_BANNERS,
+  options?: {
+    storage?: Pick<Storage, "getItem" | "setItem"> | null;
+    randomFn?: () => number;
+  },
+): FeaturedBannerRef[] {
+  let storage: Pick<Storage, "getItem" | "setItem"> | null = null;
+  if (options && "storage" in options) {
+    storage = options.storage ?? null;
+  } else if (typeof window !== "undefined") {
+    try {
+      storage = window.sessionStorage;
+    } catch {
+      storage = null;
+    }
+  }
+
+  const itemMap = new Map(items.map((item) => [item.id, item]));
+
+  if (storage) {
+    try {
+      const raw = storage.getItem(FEATURED_ORDER_STORAGE_KEY);
+      if (raw) {
+        const parsed: unknown = JSON.parse(raw);
+        if (Array.isArray(parsed) && parsed.length === items.length) {
+          const restored: FeaturedBannerRef[] = [];
+          const seen = new Set<string>();
+          for (const id of parsed) {
+            if (typeof id !== "string" || seen.has(id)) {
+              break;
+            }
+            const matched = itemMap.get(id);
+            if (!matched) {
+              break;
+            }
+            seen.add(id);
+            restored.push(matched);
+          }
+          if (restored.length === items.length) {
+            return restored;
+          }
+        }
+      }
+    } catch {
+      // 忽略存储读取或解析异常，降级重新生成
+    }
+  }
+
+  const shuffled = shuffleFeaturedBanners(items, options?.randomFn);
+
+  if (storage) {
+    try {
+      storage.setItem(
+        FEATURED_ORDER_STORAGE_KEY,
+        JSON.stringify(shuffled.map((item) => item.id)),
+      );
+    } catch {
+      // 忽略存储写入异常（如隐私模式配额限制）
+    }
+  }
+
+  return shuffled;
+}
+
+/**
+ * 跨时代精选代表作列表（每次会话首次进入首页时通过 getSessionFeaturedBanners 生成随机顺序并缓存于 sessionStorage）
  */
 export const FEATURED_BANNERS: readonly FeaturedBannerRef[] = [
   {
